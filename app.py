@@ -210,6 +210,39 @@ def make_zip_multi(named_frames, stamp):
     return zip_buf.getvalue()
 
 
+# 📦 P15 ZIP: P2–P5 panel ki file ke columns
+_P15_ZIP_ID_COLS = [
+    "Student Name", "Father Name", "Admission Year", "Admission Session", "Eligibility Name",
+    "Admission Date", "Application Enrollment No.", "Mother Name", "Date of Birth", "Category",
+    "Subject", "Duration", "Mobile Number", "Email ID", "Address", "Status", "Current Year", "Payment Date"
+]
+P15_ZIP_PANEL_FILES = [
+    ("2 P2 Admission File", "P2", [
+        "Admission Application Number", "Student Abc Id", "Unique ID", "Roll No.", "Student Name", "Father Name",
+        "Mother Name", "Date of Birth", "Category", "Admission Category", "Subject", "Degree", "Branch",
+        "Minor Subjects", "Vocational Subjects", "MDC Subjects", "PW/Ap/CE Subjects", "Mobile Number",
+        "Email ID", "Address", "Enrollment No.", "Admssion & Enrollment Fees", "Scholarship Name",
+        "Payment Date", "Document Submit Status"]),
+    ("3 P3 Unique ID File", "P3", ["Admission Application Number", "Unique ID", "Roll No.", "Enrollment No."] + _P15_ZIP_ID_COLS),
+    ("4 P4 Roll File", "P4", ["Admission Application Number", "Roll No.", "Unique ID", "Enrollment No."] + _P15_ZIP_ID_COLS),
+    ("5 P5 Enrollment File", "P5", ["Admission Application Number", "Enrollment No.", "Roll No.", "Unique ID"] + _P15_ZIP_ID_COLS),
+]
+
+
+def build_p15_panel_frame(db, panel_id, columns):
+    """Ek panel (P2/P3/P4/P5) ki list: sirf us panel ko approve hui rows. Data na ho to sirf header wali khaali list."""
+    part = db[db["Target Panel Visibility"] == panel_id].copy()
+    # Application Number do naam se ho sakta hai: khaali jagah doosre column se bharo
+    if "Application Number" in part.columns:
+        if "Admission Application Number" not in part.columns:
+            part["Admission Application Number"] = ""
+        blank = part["Admission Application Number"].fillna("").astype(str).str.strip() == ""
+        part.loc[blank, "Admission Application Number"] = part.loc[blank, "Application Number"]
+    out = part.reindex(columns=columns).fillna("")
+    out.insert(0, "S. No.", range(1, len(out) + 1))
+    return out.reset_index(drop=True)
+
+
 # Cache: P15 har click par rerun hota hai, isliye same data ke liye file dobara encrypt nahi hoti
 @st.cache_data(show_spinner=False, max_entries=6)
 def _p15_xlsx_cached(df_item, sheet_name):
@@ -2371,14 +2404,14 @@ else:
                 # 🗂️ P2 ke andar 2 sub-panel: 2.1 (Document Submit Status) aur 2.2 (purana poora P2)
                 # ==============================================================
                 # ⚡ st.tabs me dono tab ka code har baar chalta hai (2.2 ka bhi, jo bhaari hai) — isliye radio: sirf chuna hua sub-panel chalta hai
-                _P2_SUBS = ["📄 2.1 Document Submit Status", "🎓 2.2 Admission Control & Payment Tracker"]
+                _P2_SUBS = ["📄 S2.1 Document Submit Status", "🎓 S2.2 Admission Control & Payment Tracker"]
                 _p2_sub = st.radio("P2 sub-panel:", _P2_SUBS, horizontal=True, key="p2_sub_panel_choice", label_visibility="collapsed")
 
                 # ==============================================================
                 # 📄 2.1 — P2 ki list + "Document Submit Status" column + har row ke left me Submit / Not Submit Document button
                 # ==============================================================
                 if _p2_sub == _P2_SUBS[0]:
-                    st.subheader("📄 2.1 Document Submit Status")
+                    st.subheader("📄 S2.1 Document Submit Status")
                     st.caption("हर छात्र के बाईं ओर ✅ Submit / ❌ Not Submit Document बटन दबाएँ — स्थिति सीधे मुख्य डेटाबेस में सेव हो जाएगी।")
 
                     _P21_COL = "Document Submit Status"
@@ -2475,15 +2508,15 @@ else:
                     #      "Not Submit Document" aur khaali (Not Marked) wale students list me rahenge.
                     _n_ready_p21 = int((p21_db[_P21_COL] == "Submit").sum())
                     # 🙈 Button tabhi dikhega jab kam se kam ek student ka status aaya ho; Save ke baad wo rows hat jati hain, isliye button bhi hide ho jata hai
-                    if _n_ready_p21 > 0 and st.button(f"💾 Save ({_n_ready_p21} rows 2.1 se hategi)",
+                    if _n_ready_p21 > 0 and st.button(f"💾 Save ({_n_ready_p21} rows S2.1 se hategi)",
                                  key="p21_save_hide_submit_btn", type="primary",
-                                 help="Jinka Document Submit Status 'Submit' hai, unki poori row 2.1 se hata deta hai. 'Not Submit Document' wali rows list me rahengi (2.2 aur P15 me sab pehle jaisa rahega)."):
+                                 help="Jinka Document Submit Status 'Submit' hai, unki poori row S2.1 se hata deta hai. 'Not Submit Document' wali rows list me rahengi (S2.2 aur P15 me sab pehle jaisa rahega)."):
                         _marked_rows = p21_db[p21_db[_P21_COL] == "Submit"]
                         _p21_new = {_p21_key(_r["Student Name"], _r["Father Name"], _r["Admission Application Number"]): _r[_P21_COL]
                                     for _, _r in _marked_rows.iterrows()}
                         _p21_write_saved({**_p21_load_saved(), **_p21_new})
                         st.session_state["p21_key_ver"] = _p21_kv + 1
-                        st.session_state["p21_move_msg"] = f"✅ {len(_p21_new)} Submit students save ho gaye aur unki row 2.1 ki list se hata di gayi। ❎ Not Submit Document wali rows list me hi rahengi।"
+                        st.session_state["p21_move_msg"] = f"✅ {len(_p21_new)} Submit students save ho gaye aur unki row S2.1 ki list se hata di gayi। ❎ Not Submit Document wali rows list me hi rahengi।"
                         st.rerun()
 
                     # 🔀 List Order Selector — 2.2 jaisa hi Sort Order system ab 2.1 me bhi
@@ -2580,6 +2613,7 @@ else:
                 # 🎓 2.2 — P2 me jo kuch pehle se tha, wo sab bilkul waisa hi (sirf ek level andar)
                 # ==============================================================
                 if _p2_sub == _P2_SUBS[1]:
+                    st.subheader("🎓 S2.2 Admission Control & Payment Tracker")
                     # 🟢 Fix: "Student Abc Id" ko galti se "Student Abc ld" (typo) mein rename kar diya jaata tha,
                     # jisse yeh column aage 'Student Abc Id' naam se dhoondhne par nahi milta tha aur khaali dikhta tha.
                     column_mapping_fixes = {
@@ -7315,7 +7349,6 @@ else:
                                     })
                                 
                                 sub_mapping_df = pd.DataFrame(subject_duration_mapping)
-                                p15_export_lists["Subject Duration List"] = sub_mapping_df.copy()
                                 
                                 # 🚨 सुरक्षा गेटवे: यदि मास्टर लिस्ट लॉक है, तो पूरा ग्रिड डिसेबल रहेगा
                                 is_grid_disabled = st.session_state.admin_lock_state
@@ -7379,14 +7412,20 @@ else:
                     # ======================================================================
                     # 📥 P15 Downloads (bina password) — list ke neeche (slot) me render hota hai
                     #    1) Master Database ki Excel (.xlsx) — kholte hi Excel password maangega
-                    #    2) ZIP — Master + P15 ki baaki sabhi lists, ek hi password-protected ZIP me
+                    #    2) ZIP — 5 Excel files: P15 Master, P2 Admission, P3 Unique ID, P4 Roll, P5 Enrollment
                     # ======================================================================
-                    if p15_dl_slot is not None and p15_export_lists:
+                    if p15_dl_slot is not None:
                         with p15_dl_slot.container():
                             st.markdown("---")
                             st.subheader("📥 Download (Excel / ZIP)")
                             _p15_stamp = pd.Timestamp.now().strftime("%Y%m%d_%H%M")
                             _p15_master_df = p15_export_lists.get("Master Database")
+                            # 🗂️ ZIP ki 5 files. Master = upar wali grid (search filter ke saath); P2–P5 = har panel ki poori list
+                            _p15_db_now = live_db.drop(
+                                index=[i for i in st.session_state.p15_pending_delete_ids if i in live_db.index])
+                            _p15_zip_lists = {"1 P15 Master File": _p15_master_df if _p15_master_df is not None else ordered_db_display}
+                            for _zname, _zpanel, _zcols in P15_ZIP_PANEL_FILES:
+                                _p15_zip_lists[_zname] = build_p15_panel_frame(_p15_db_now, _zpanel, _zcols)
                             _dl_c1, _dl_c2 = st.columns(2)
                             with _dl_c1:
                                 if _p15_master_df is not None:
@@ -7404,8 +7443,8 @@ else:
                             with _dl_c2:
                                 try:
                                     st.download_button(
-                                        label=f"🗂️ ZIP — Master + सभी लिस्ट्स ({len(p15_export_lists)} फ़ाइलें)",
-                                        data=_p15_zip_cached(p15_export_lists, _p15_stamp),
+                                        label=f"🗂️ ZIP — सभी Excel ({len(_p15_zip_lists)} फ़ाइलें)",
+                                        data=_p15_zip_cached(_p15_zip_lists, _p15_stamp),
                                         file_name=f"p15_all_lists_{_p15_stamp}.zip",
                                         mime="application/zip",
                                         use_container_width=True,
@@ -7413,4 +7452,4 @@ else:
                                     )
                                 except Exception as _p15_zip_err:
                                     st.error(f"ZIP बनाने में समस्या: {_p15_zip_err}")
-                            st.caption("🗂️ ZIP में ये लिस्ट्स हैं: " + ", ".join(f"`{k}`" for k in p15_export_lists.keys()))
+                            st.caption("🗂️ ZIP में: " + ", ".join(f"`{k}` ({len(v)} रिकॉर्ड्स)" for k, v in _p15_zip_lists.items()))
