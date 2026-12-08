@@ -210,6 +210,14 @@ def make_zip_multi(named_frames, stamp):
     return zip_buf.getvalue()
 
 
+# 🎓 P2 ke columns (S. No. ke baad) — P2 list, S2.2 aur P15 ZIP teeno me yahi
+P2_COLUMNS = [
+    "Admission Application Number", "Student Abc Id", "Student Name", "Father Name", "Mother Name",
+    "Date of Birth", "Category", "Admission Category", "Subject", "Degree", "Branch", "Minor Subjects",
+    "Vocational Subjects", "MDC Subjects", "PW/Ap/CE Subjects", "Mobile Number", "Email ID", "Address",
+    "Enrollment No.", "Admssion & Enrollment Fees", "Scholarship Name", "Payment Date", "Document Submit Status"
+]
+
 # 📦 P15 ZIP: P2–P5 panel ki file ke columns
 _P15_ZIP_ID_COLS = [
     "Student Name", "Father Name", "Admission Year", "Admission Session", "Eligibility Name",
@@ -217,12 +225,7 @@ _P15_ZIP_ID_COLS = [
     "Subject", "Duration", "Mobile Number", "Email ID", "Address", "Status", "Current Year", "Payment Date"
 ]
 P15_ZIP_PANEL_FILES = [
-    ("2 P2 Admission File", "P2", [
-        "Admission Application Number", "Student Abc Id", "Unique ID", "Roll No.", "Student Name", "Father Name",
-        "Mother Name", "Date of Birth", "Category", "Admission Category", "Subject", "Degree", "Branch",
-        "Minor Subjects", "Vocational Subjects", "MDC Subjects", "PW/Ap/CE Subjects", "Mobile Number",
-        "Email ID", "Address", "Enrollment No.", "Admssion & Enrollment Fees", "Scholarship Name",
-        "Payment Date", "Document Submit Status"]),
+    ("2 P2 Admission File", "P2", P2_COLUMNS),
     ("3 P3 Unique ID File", "P3", ["Admission Application Number", "Unique ID", "Roll No.", "Enrollment No."] + _P15_ZIP_ID_COLS),
     ("4 P4 Roll File", "P4", ["Admission Application Number", "Roll No.", "Unique ID", "Enrollment No."] + _P15_ZIP_ID_COLS),
     ("5 P5 Enrollment File", "P5", ["Admission Application Number", "Enrollment No.", "Roll No.", "Unique ID"] + _P15_ZIP_ID_COLS),
@@ -2112,10 +2115,20 @@ else:
             """,
             unsafe_allow_html=True
         )
-        selected_tab_ui = st.sidebar.radio("OBJECT EXPLORER", options=active_tabs_names)
+        # ↳ P2 ke sub-panel sidebar me P2 ke theek neeche
+        _nav_options = []
+        for _tab in active_tabs_names:
+            _nav_options.append(_tab)
+            if _tab.startswith("P2 : "):
+                _nav_options += ["↳ S2.1 : Document Submit Status", "↳ S2.2 : Admission & Payment Tracker"]
+        selected_tab_ui = st.sidebar.radio("OBJECT EXPLORER", options=_nav_options)
         
         # 🎯 यहाँ फिक्स किया गया है (अंतिम भाग [0] को जोड़कर इसे दोबारा स्ट्रिंग बनाया गया है)
         current_panel_id = selected_tab_ui.split(" : ")[0]
+        p2_sub_view = ""   # "" = P2 ki list, "S2.1" / "S2.2" = sub-panel
+        if current_panel_id.startswith("↳ "):
+            p2_sub_view = current_panel_id[2:]
+            current_panel_id = "P2"
 
         # 🗄️ Breadcrumb ribbon: server › schema › table (panel) + live counts
         _br, _bc = _db_stats()
@@ -2403,14 +2416,24 @@ else:
                 # ==============================================================
                 # 🗂️ P2 ke andar 2 sub-panel: 2.1 (Document Submit Status) aur 2.2 (purana poora P2)
                 # ==============================================================
-                # ⚡ st.tabs me dono tab ka code har baar chalta hai (2.2 ka bhi, jo bhaari hai) — isliye radio: sirf chuna hua sub-panel chalta hai
-                _P2_SUBS = ["📄 S2.1 Document Submit Status", "🎓 S2.2 Admission Control & Payment Tracker"]
-                _p2_sub = st.radio("P2 sub-panel:", _P2_SUBS, horizontal=True, key="p2_sub_panel_choice", label_visibility="collapsed")
+                # Sub-panel ab sidebar se chunte hain
+                if not p2_sub_view:
+                    p2_list_df = build_p15_panel_frame(live_db, "P2", P2_COLUMNS)
+                    st.write(f"कुल छात्र रिकॉर्ड: **{len(p2_list_df)}**")
+                    st.dataframe(p2_list_df, use_container_width=True, hide_index=True)
+                    st.download_button(
+                        "📥 P2 Admission List Excel (.xlsx)",
+                        data=dataframe_to_excel_bytes(p2_list_df, "P2 Admission"),
+                        file_name="p2_admission_list.xlsx",
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        use_container_width=True,
+                        key="p2_main_list_download_btn"
+                    )
 
                 # ==============================================================
                 # 📄 2.1 — P2 ki list + "Document Submit Status" column + har row ke left me Submit / Not Submit Document button
                 # ==============================================================
-                if _p2_sub == _P2_SUBS[0]:
+                if p2_sub_view == "S2.1":
                     st.subheader("📄 S2.1 Document Submit Status")
                     st.caption("हर छात्र के बाईं ओर ✅ Submit / ❌ Not Submit Document बटन दबाएँ — स्थिति सीधे मुख्य डेटाबेस में सेव हो जाएगी।")
 
@@ -2612,7 +2635,7 @@ else:
                 # ==============================================================
                 # 🎓 2.2 — P2 me jo kuch pehle se tha, wo sab bilkul waisa hi (sirf ek level andar)
                 # ==============================================================
-                if _p2_sub == _P2_SUBS[1]:
+                if p2_sub_view == "S2.2":
                     st.subheader("🎓 S2.2 Admission Control & Payment Tracker")
                     # 🟢 Fix: "Student Abc Id" ko galti se "Student Abc ld" (typo) mein rename kar diya jaata tha,
                     # jisse yeh column aage 'Student Abc Id' naam se dhoondhne par nahi milta tha aur khaali dikhta tha.
@@ -2835,30 +2858,7 @@ else:
                     # (जैसे "Date Of Birth" vs असली कॉलम "Date of Birth", "Email" vs "Email ID",
                     # "Enrollment No" vs "Enrollment No.") — इसी वजह से DOB, Email और Enrollment No
                     # हमेशा खाली दिखते थे। अब नाम बिल्कुल सही स्कीमा फॉर्मेट में फिक्स किए गए हैं।
-                    all_possible_p2_cols = [
-                        "Application Number", "Student Abc Id", "Unique ID", "Roll No.", "Student Name", "Father Name", "Mother Name",
-                        "Date of Birth", "Category", "Admission Category", "Subject", "Degree", "Branch",
-                        "Minor Subjects", "Vocational Subjects", "MDC Subjects", "PW/Ap/CE Subjects",
-                        "Mobile Number", "Email ID", "Address", "Enrollment No.", "Admssion & Enrollment Fees",
-                        "Scholarship Name", "Payment Date", "Document Submit Status", "Remark"
-                    ]
-                    # 🆕 2.1 me mark hua "Document Submit Status" ab 2.2 me bhi ek column ke roop me dikhta hai.
-                    # Purane session me multiselect ki saved list me ye column nahi hota, isliye ek baar automatically jod dete hain.
-                    _ms_key = "p2_columns_multiselect_dropdown_v20"
-                    if not st.session_state.get("_p2_docstatus_col_added"):
-                        if _ms_key in st.session_state and "Document Submit Status" not in st.session_state[_ms_key]:
-                            st.session_state[_ms_key] = list(st.session_state[_ms_key]) + ["Document Submit Status"]
-                        st.session_state["_p2_docstatus_col_added"] = True
-                    # 🆕 Unique ID aur Roll No. bhi ab fee ki tarah P2 me merge hokar aate hain —
-                    # purane session ki saved column-list me ye dono nahi hote, isliye ek baar automatically jod dete hain.
-                    if not st.session_state.get("_p2_uid_roll_cols_added"):
-                        if _ms_key in st.session_state:
-                            _cur_sel = list(st.session_state[_ms_key])
-                            for _nc in ["Unique ID", "Roll No."]:
-                                if _nc not in _cur_sel:
-                                    _cur_sel.append(_nc)
-                            st.session_state[_ms_key] = _cur_sel
-                        st.session_state["_p2_uid_roll_cols_added"] = True
+                    all_possible_p2_cols = list(P2_COLUMNS)
 
                     if st.session_state.p2_show_columns_section:
                         # ड्रॉपडाउन लिस्ट जो स्क्रीन और प्रिंट दोनों को कंट्रोल करेगी
@@ -2866,7 +2866,7 @@ else:
                             "रिपोर्ट में देखने के लिए आवश्यक कॉलम्स चुनें:",
                             options=all_possible_p2_cols,
                             default=all_possible_p2_cols, # डिफ़ॉल्ट रूप से सभी सेलेक्ट रहेंगे
-                            key="p2_columns_multiselect_dropdown_v20"
+                            key="p2_columns_multiselect_dropdown_v21"
                         )
 
                         # 🖨️ नया फ़ीचर: प्रिंट ओरिएंटेशन चुनने का विकल्प (Portrait / Landscape)
@@ -2879,7 +2879,7 @@ else:
                     else:
                         st.caption("🙈 यह सेक्शन फ़िलहाल छुपा हुआ है। (Unhide करने पर पिछली सेटिंग बनी रहेगी)")
 
-                    chosen_render_cols = st.session_state.get("p2_columns_multiselect_dropdown_v20", all_possible_p2_cols)
+                    chosen_render_cols = st.session_state.get("p2_columns_multiselect_dropdown_v21", all_possible_p2_cols)
                     print_orientation = st.session_state.get(
                         "p2_print_orientation_selector",
                         "Landscape (आड़ा पेज - अधिक कॉलम्स के लिए उत्तम)"
