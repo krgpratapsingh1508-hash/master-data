@@ -1745,6 +1745,28 @@ def _p1_format_xlsx_bytes(headers):
     return buf.getvalue()
 
 # ==========================================================
+# ✅ CONFIRMATION SELECT — check-box ki jagah scroll-list ("Not Confirmation" / "Confirmation")
+# Pure app me jahan bhi pushti (confirm) leni ho, st.checkbox ki jagah yahi use karein:
+#     ok = confirm_select("हाँ, मैं ... करना चाहता हूँ", key="unique_key_sel")
+# 'ok' tabhi True hoga jab user "Confirmation" chune.
+# ==========================================================
+CONFIRM_OPTIONS = ["Not Confirmation", "Confirmation"]
+
+
+def confirm_select(statement, key, disabled=False):
+    if statement:
+        st.markdown(statement)
+    _choice = st.selectbox(
+        "✅ पुष्टि (Confirmation) चुनें:",
+        options=CONFIRM_OPTIONS,
+        index=0,
+        key=key,
+        disabled=disabled,
+    )
+    return _choice == "Confirmation"
+
+
+# ==========================================================
 # 🛑स्टेप 5: सुरक्षित लॉगिन ऑथेंटिकेशन गेटवे (Bold Mantra & Shadow Border Added)
 # ==========================================================
 if st.session_state.user_role is None:
@@ -5987,7 +6009,7 @@ else:
                             direct_approve_btn = st.button("🚀 सीधे अप्रूव करें (Direct Approve & Sync)", type="primary", use_container_width=True, key="p13_direct_approve_btn_v15")
                         
                         with st.expander("⚠️ डेंजर ज़ोन: इस फ़ाइल को स्टेजिंग से हटाएं (बिना अप्रूव किए)", expanded=False):
-                            confirm_delete_dir = st.checkbox("हाँ, मैं इस फ़ाइल को पूरी तरह कतार से हटाना चाहता हूँ।", key="confirm_delete_dir_key_v15")
+                            confirm_delete_dir = confirm_select("हाँ, मैं इस फ़ाइल को पूरी तरह कतार से हटाना चाहता हूँ।", key="confirm_delete_dir_key_v15_sel")
                             if st.button("🗑️ इस फ़ाइल को डिलीट करें", type="primary", use_container_width=True, disabled=not confirm_delete_dir):
                                 updated_stage_db = stage_db[stage_db["Uploaded File Name"] != direct_target_file_name]
                                 save_stage_data(updated_stage_db)
@@ -6055,7 +6077,7 @@ else:
 
                     with st.expander("⚠️ डेंजर ज़ोन: गलत फ़ाइल को स्टेजिंग से हटाएं", expanded=False):
                         st.warning(f"क्या आप निश्चित रूप से फ़ाइल '**{selected_anya_file}**' को स्टेजिंग कतार से हटाना चाहते हैं?")
-                        confirm_delete = st.checkbox("हाँ, मैं इस फ़ाइल को डिलीट करना चाहता हूँ।", key="confirm_delete_v15")
+                        confirm_delete = confirm_select("हाँ, मैं इस फ़ाइल को डिलीट करना चाहता हूँ।", key="confirm_delete_v15_sel")
                         if st.button("🗑️ परमानेंटली डिलीट करें", type="primary", use_container_width=True, disabled=not confirm_delete):
                             updated_stage_db = stage_db[stage_db["Uploaded File Name"] != selected_anya_file]
                             save_stage_data(updated_stage_db)
@@ -6688,9 +6710,9 @@ else:
                         if uploaded_master_file is not None:
                             st.info(f"📁ं चयनित फ़ाइल: `{uploaded_master_file.name}` प्रोसेस होने के लिए तैयार है।")
                             
-                            confirm_overwrite_checkbox = st.checkbox(
+                            confirm_overwrite_checkbox = confirm_select(
                                 "मैं प्रमाणित करता हूँ कि मैं पुराना मास्टर डेटा डिलीट करके इस नई फ़ाइल को लाइव डेटाबेस बनाना चाहता हूँ।",
-                                key=f"p15_master_chk_run_{st.session_state.p15_uploader_reset_counter}"
+                                key=f"p15_master_chk_run_{st.session_state.p15_uploader_reset_counter}_sel"
                             )
                             
                             if st.button("💥 FORCE OVERWRITE COMPLETE MASTER DATABASE NOW", type="primary", use_container_width=True, disabled=not confirm_overwrite_checkbox):
@@ -6922,7 +6944,7 @@ else:
                                 with col_del_side:
                                     st.markdown("##### 🗑️ कॉलम हटाएं (Delete Column)")
                                     col_to_delete = st.selectbox("हटाने के लिए कॉलम चुनें:", options=[c for c in live_db.columns if c != "Target Panel Visibility"], key="p15_col_to_delete_select")
-                                    confirm_col_del = st.checkbox("हाँ, मैं इस कॉलम का पूरा डेटा नष्ट करना चाहता हूँ।", key="p15_confirm_col_del_chk")
+                                    confirm_col_del = confirm_select("हाँ, मैं इस कॉलम का पूरा डेटा नष्ट करना चाहता हूँ।", key="p15_confirm_col_del_chk_sel")
                                     if st.button("🗑️ ERASE COLUMN PERMANENT PERMANENTLY", type="primary", use_container_width=True, disabled=not confirm_col_del):
                                         if col_to_delete in live_db.columns: live_db = live_db.drop(columns=[col_to_delete])
                                         if col_to_delete in DEFAULT_COLUMNS: DEFAULT_COLUMNS.remove(col_to_delete)
@@ -7105,9 +7127,9 @@ else:
                             if fr_find_val.strip() != "":
                                 st.info(f"🔍 **{fr_match_count}** रिकॉर्ड्स में `{fr_target_col}` कॉलम का मिलान मिला।")
 
-                            fr_confirm = st.checkbox(
+                            fr_confirm = confirm_select(
                                 f"हाँ, मैं `{fr_target_col}` कॉलम में `{fr_find_val}` को `{fr_replace_val}` से बदलना चाहता हूँ।",
-                                key="p15_find_replace_confirm_chk",
+                                key="p15_find_replace_confirm_chk_sel",
                                 disabled=(fr_match_count == 0)
                             )
 
