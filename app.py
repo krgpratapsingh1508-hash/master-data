@@ -190,6 +190,42 @@ def make_password_protected_zip(file_bytes, inner_filename, password):
     return zip_buf.getvalue()
 
 
+def encrypt_xlsx_bytes(xlsx_bytes, password):
+    """.xlsx bytes par asli Excel 'open password' lagata hai (file kholte hi Excel password mangega).
+    Requires: msoffcrypto-tool>=5.0 (requirements.txt me `msoffcrypto-tool` add karein)."""
+    from msoffcrypto.format.ooxml import OOXMLFile
+    out = io.BytesIO()
+    OOXMLFile(io.BytesIO(xlsx_bytes)).encrypt(password, out)
+    return out.getvalue()
+
+
+def make_password_protected_zip_multi(named_frames, stamp, password):
+    """{list ka naam: DataFrame} -> ek hi AES password-protected .zip, jisme har list ki alag .xlsx file hoti hai.
+    Zip ke andar ki .xlsx files normal (bina password) hoti hain: zip extract karte waqt ek baar password
+    lagta hai, extract hone ke baad Excel files kabhi password nahi maangti.
+    Requires: pyzipper."""
+    import pyzipper
+    zip_buf = io.BytesIO()
+    with pyzipper.AESZipFile(zip_buf, "w", compression=pyzipper.ZIP_DEFLATED,
+                             encryption=pyzipper.WZ_AES) as zf:
+        zf.setpassword(password.encode("utf-8"))
+        for list_name, df_item in named_frames.items():
+            safe = re.sub(r"[^0-9A-Za-z_\-]+", "_", str(list_name)).strip("_") or "list"
+            zf.writestr(f"{safe}_{stamp}.xlsx", dataframe_to_excel_bytes(df_item, str(list_name)[:31]))
+    return zip_buf.getvalue()
+
+
+# Cache: P15 har click par rerun hota hai, isliye same data ke liye file dobara encrypt nahi hoti
+@st.cache_data(show_spinner=False, max_entries=6)
+def _p15_encrypted_xlsx_cached(df_item, sheet_name):
+    return encrypt_xlsx_bytes(dataframe_to_excel_bytes(df_item, sheet_name), P15_DOWNLOAD_PASSWORD)
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def _p15_zip_cached(named_frames, stamp):
+    return make_password_protected_zip_multi(named_frames, stamp, P15_DOWNLOAD_PASSWORD)
+
+
 def read_uploaded_file_as_csv_df(uploaded_file):
     """CSV / XLS / XLSX kuch bhi ho -> (convert to CSV if needed) -> DataFrame (sab text)."""
     name = uploaded_file.name.lower()
@@ -350,25 +386,8 @@ DYNAMIC_LISTS_FILE = "p1_dynamic_lists_schema.json"
 # 🟢 ADD THIS MISSING LINE HERE:
 NOTICE_FILE = "notice_board_schema.json" 
 
-# 🔐 P15 Excel Download Password Gate: ek baar sahi password dalne ke baad ye flag file me hamesha ke liye
-# save ho jata hai, uske baad password dobara nahi manga jayega.
-P15_DOWNLOAD_UNLOCK_FILE = "p15_download_unlock.json"
+# 🔐 P15 Password-Protected Downloads (Excel / ZIP) ka password
 P15_DOWNLOAD_PASSWORD = "15081999"
-
-
-def p15_download_is_unlocked():
-    try:
-        if os.path.exists(P15_DOWNLOAD_UNLOCK_FILE):
-            with open(P15_DOWNLOAD_UNLOCK_FILE, "r", encoding="utf-8") as _f:
-                return bool(json.load(_f).get("unlocked", False))
-    except Exception:
-        pass
-    return False
-
-
-def p15_download_set_unlocked():
-    with open(P15_DOWNLOAD_UNLOCK_FILE, "w", encoding="utf-8") as _f:
-        json.dump({"unlocked": True}, _f)
 
 # 🟢 P12 SYLLABUS MANAGER: subject-wise syllabus (file ya link) yahin store hoga
 SYLLABUS_FILE = "subject_syllabus_schema.json"
@@ -6422,6 +6441,12 @@ else:
         # ----------------------------------------------------------------------
         elif current_panel_id == "P15":
             st.header(f"🛠️ {get_panel_title('P15')} (Full Super-Admin Control Command)")
+
+            # 📥 P15 download registry: P15 me jo bhi list dikhti hai wo yahan register hoti hai aur
+            # neeche wale ZIP me apne-aap aa jati hai. Nayi list ke liye sirf ek line:
+            #     p15_export_lists["List ka Naam"] = dataframe
+            p15_export_lists = {}
+            p15_dl_slot = None
             
             # 📢 Live Notice Board Manager Panel Area
             hdr_c1_p15_show_notice_board, hdr_c2_p15_show_notice_board = st.columns([6, 1])
@@ -6909,48 +6934,10 @@ else:
                     live_db_for_display = live_db_for_display.loc[ordered_db_display.index]
 
                 ordered_db_display.insert(0, "S.No.", range(1, len(ordered_db_display) + 1))
+                if not ordered_db_display.empty:
+                    p15_export_lists["Master Database"] = ordered_db_display.copy()
 
                 st.markdown(f"**📈 मुख्य लाइव डेटाबेस रिकॉर्ड्स की कुल संख्या:** `{len(ordered_db_display)}`")
-
-                # ==================================================================
-                # 📥 P15 Master Database — Excel (.xlsx) Download System
-                # जो भी रिकॉर्ड्स अभी ग्रिड में दिख रहे हैं (सर्च फ़िल्टर लगा हो तो सिर्फ़ वही),
-                # उन्हीं को उसी कॉलम-ऑर्डर में फॉर्मेटेड .xlsx फ़ाइल में डाउनलोड कर देता है।
-                # ==================================================================
-                if not ordered_db_display.empty:
-                    try:
-                        if p15_download_is_unlocked():
-                            # ✅ Password ek baar dala ja chuka hai — ab seedha Excel download
-                            p15_excel_bytes = dataframe_to_excel_bytes(ordered_db_display, "Master Database")
-                            st.download_button(
-                                label=f"📥 Download Excel File (.xlsx) — कुल {len(ordered_db_display)} रिकॉर्ड्स",
-                                data=p15_excel_bytes,
-                                file_name=f"master_database_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.xlsx",
-                                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                use_container_width=True,
-                                key="p15_master_db_download_excel_btn"
-                            )
-                        else:
-                            # 🔒 Pehli baar: password dalna zaroori
-                            st.markdown("🔒 **Excel Download Locked** — पहली बार डाउनलोड के लिए पासवर्ड डालें। सही पासवर्ड डालने के बाद यह लॉक हमेशा के लिए हट जाएगा।")
-                            pw_c1, pw_c2 = st.columns([3, 1])
-                            with pw_c1:
-                                p15_dl_pw_input = st.text_input(
-                                    "Password", type="password", label_visibility="collapsed",
-                                    placeholder="Excel Download Password", key="p15_dl_password_input"
-                                )
-                            with pw_c2:
-                                p15_dl_unlock_btn = st.button("🔓 Unlock", use_container_width=True, key="p15_dl_unlock_btn")
-                            if p15_dl_unlock_btn:
-                                import hmac as _hmac_p15
-                                if _hmac_p15.compare_digest(str(p15_dl_pw_input), P15_DOWNLOAD_PASSWORD):
-                                    p15_download_set_unlocked()
-                                    st.success("✅ पासवर्ड सही है! अब Excel डाउनलोड हमेशा के लिए अनलॉक हो गया।")
-                                    st.rerun()
-                                else:
-                                    st.error("❌ गलत पासवर्ड। कृपया दोबारा कोशिश करें।")
-                    except Exception as p15_xl_err:
-                        st.error(f"Excel फ़ाइल बनाने में समस्या आई: {p15_xl_err} (requirements.txt में `openpyxl` जोड़ें)")
 
                 if live_db.empty:
                     st.warning("💡 वर्तमान में मास्टर डेटाबेस पूरी तरह खाली है। कृपया पहले Panel 1 से नया डेटा लोड करें।")
@@ -6959,6 +6946,7 @@ else:
                         # लॉक मोड: केवल डेटा व्यू करने के लिए (Read-Only) — हेडर और पहली रो के बीच सर्च बॉक्स के साथ
                         st.caption("🔒 लिस्ट अभी **Locked** है — रो Delete/Edit करने के लिए ऊपर **🔓 लिस्ट अनलॉक करें (Editable)** बटन दबाएं।")
                         render_inline_filter_table(ordered_db_display.drop(columns=["S.No."], errors="ignore"), height=520)
+                        p15_dl_slot = st.empty()  # 📥 Download buttons yahin (list ke theek neeche) dikhenge
                     else:
                         # अनलॉक मोड: ग्रिड एडिटिंग और रो डिलीट करने के लिए एक्टिवेट
                         if st.session_state.admin_unhide_edit:
@@ -7128,6 +7116,8 @@ else:
                                 st.rerun()
                             except Exception as e:
                                 st.error(f"डेटाबेस अपडेट चक्र में तकनीकी समस्या आई: {e}")
+
+                        p15_dl_slot = st.empty()  # 📥 Download buttons yahin (list ke theek neeche) dikhenge
 
                         # ======================================================================
                         # 🔁 नया सब-सिस्टम: Database Find & Replace (पूरे डेटाबेस में ढूंढें और बदलें)
@@ -7332,6 +7322,7 @@ else:
                                     })
                                 
                                 sub_mapping_df = pd.DataFrame(subject_duration_mapping)
+                                p15_export_lists["Subject Duration List"] = sub_mapping_df.copy()
                                 
                                 # 🚨 सुरक्षा गेटवे: यदि मास्टर लिस्ट लॉक है, तो पूरा ग्रिड डिसेबल रहेगा
                                 is_grid_disabled = st.session_state.admin_lock_state
@@ -7391,3 +7382,44 @@ else:
                                             st.rerun()
                                         except Exception as bulk_err:
                                             st.error(f"सब्जेक्ट-वाइज ड्यूरेशन सिंक करने में तकनीकी समस्या आई: {bulk_err}")
+
+                    # ======================================================================
+                    # 📥 P15 Password-Protected Downloads — list ke neeche (slot) me render hota hai
+                    #    1) Master Database ki Excel (.xlsx) — kholte hi Excel password maangega
+                    #    2) ZIP — Master + P15 ki baaki sabhi lists, ek hi password-protected ZIP me
+                    # ======================================================================
+                    if p15_dl_slot is not None and p15_export_lists:
+                        with p15_dl_slot.container():
+                            st.markdown("---")
+                            st.subheader("📥 Password-Protected Download (Excel / ZIP)")
+                            _p15_stamp = pd.Timestamp.now().strftime("%Y%m%d_%H%M")
+                            _p15_master_df = p15_export_lists.get("Master Database")
+                            _dl_c1, _dl_c2 = st.columns(2)
+                            with _dl_c1:
+                                if _p15_master_df is not None:
+                                    try:
+                                        st.download_button(
+                                            label=f"📥 Master Database Excel (.xlsx) 🔒 — {len(_p15_master_df)} रिकॉर्ड्स",
+                                            data=_p15_encrypted_xlsx_cached(_p15_master_df, "Master Database"),
+                                            file_name=f"master_database_{_p15_stamp}.xlsx",
+                                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                            use_container_width=True,
+                                            key="p15_master_db_download_excel_btn"
+                                        )
+                                    except Exception as _p15_xl_err:
+                                        st.error(f"Password-protected Excel बनाने में समस्या: {_p15_xl_err} (requirements.txt में `openpyxl` और `msoffcrypto-tool` जोड़ें)")
+                            with _dl_c2:
+                                try:
+                                    st.download_button(
+                                        label=f"🗂️ ZIP 🔒 — Master + सभी लिस्ट्स ({len(p15_export_lists)} फ़ाइलें)",
+                                        data=_p15_zip_cached(p15_export_lists, _p15_stamp),
+                                        file_name=f"p15_all_lists_{_p15_stamp}.zip",
+                                        mime="application/zip",
+                                        use_container_width=True,
+                                        key="p15_all_lists_download_zip_btn"
+                                    )
+                                except Exception as _p15_zip_err:
+                                    st.error(f"Password-protected ZIP बनाने में समस्या: {_p15_zip_err} (requirements.txt में `pyzipper` जोड़ें)")
+                            st.caption("🗂️ ZIP में ये लिस्ट्स हैं: " + ", ".join(f"`{k}`" for k in p15_export_lists.keys()))
+                            st.caption("🔒 ZIP: extract करते समय एक बार पासवर्ड माँगेगा — extract होने के बाद अंदर की Excel फ़ाइलें कभी पासवर्ड नहीं माँगेंगी।  "
+                                       "🔒 Excel: खोलते समय पासवर्ड माँगेगा; हमेशा के लिए हटाने के लिए एक बार खोलकर File → Info → Protect Workbook → Encrypt with Password → पासवर्ड खाली करें → OK → Save करें।")
