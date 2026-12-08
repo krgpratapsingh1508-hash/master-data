@@ -1537,8 +1537,8 @@ hr { border-top: 1px dashed #B8C4D4 !important; }
 }
 .db-side-head { display: flex; align-items: center; gap: 11px; padding: 2px 2px 12px 2px; margin-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.12); }
 .db-side-ico { width: 48px; height: 48px; border-radius: 5px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #1D4ED8, #2F6FEB); font-size: 22px; box-shadow: 0 2px 8px rgba(0,0,0,0.35); overflow: hidden; }
-.db-side-ico.db-zoomable { background: #FFFFFF; border: 2px solid #2F6FEB; }
-.db-side-ico img { width: 100%; height: 100%; display: block; }
+.db-side-ico.db-zoomable { background: #FFFFFF; border: 2px solid #2F6FEB; width: auto; max-width: 76px; }
+.db-side-ico img { height: 100%; width: auto; max-width: 100%; display: block; object-fit: contain !important; }
 .db-zoomable, .db-zoomable img { cursor: zoom-in !important; }
 .db-zoomable { transition: transform 0.12s ease, box-shadow 0.12s ease; }
 .db-zoomable:hover { transform: scale(1.04); box-shadow: 0 0 0 3px rgba(47,111,235,0.45); }
@@ -1635,9 +1635,16 @@ def _db_console_header(mantra, sys_title, img_base64, logo_w, logo_h, logo_fit,
                        mantra_px, title_px, tiles, strip_html, scale=1.0):
     """'Database Studio' window: title-bar + (logo, title, stat tiles) + connection strip."""
     _lw, _lh = max(40, int(int(logo_w) * scale)), max(40, int(int(logo_h) * scale))
+    _box_style = f"width:{_lw}px;height:{_lh}px;"
     if img_base64:
-        _logo_inner = (f"<img src='{img_base64}' style='width:100%;height:100%;"
-                       f"object-fit:{logo_fit};display:block;'>")
+        if str(logo_fit) == "contain":
+            # box image ke asli aspect ke hisab se shrink hota hai -> dono side white patti nahi aati
+            _box_style = f"height:{_lh}px;max-width:{_lw}px;"
+            _logo_inner = (f"<img src='{img_base64}' style='height:100%;width:auto;max-width:100%;"
+                           "object-fit:contain;display:block;'>")
+        else:
+            _logo_inner = (f"<img src='{img_base64}' style='width:100%;height:100%;"
+                           f"object-fit:{logo_fit};display:block;'>")
     else:
         _logo_inner = "<span style='font-size:34px;'>🗄️</span>"
     _tiles_html = "".join(
@@ -1650,7 +1657,7 @@ def _db_console_header(mantra, sys_title, img_base64, logo_w, logo_h, logo_fit,
         f"<span class='db-win-title'>🗄️ MASTER DATABASE &nbsp;—&nbsp; {sys_title}</span>"
         "<span class='db-win-ctl'>▁ ▢ ✕</span></div>"
         "<div class='db-win-body'>"
-        f"<div class='db-logo{' db-zoomable' if img_base64 else ''}' style='width:{_lw}px;height:{_lh}px;'>{_logo_inner}</div>"
+        f"<div class='db-logo{' db-zoomable' if img_base64 else ''}' style='{_box_style}'>{_logo_inner}</div>"
         "<div class='db-title'>"
         f"<div class='db-mantra' style='font-size:{mantra_px}px;'>{mantra}</div>"
         f"<div class='db-sys' style='font-size:{title_px}px;'>{sys_title}</div>"
