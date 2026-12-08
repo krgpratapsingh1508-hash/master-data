@@ -925,19 +925,19 @@ body{font-family:"Source Sans Pro","Segoe UI","Noto Sans Devanagari","Nirmala UI
 #bar{display:flex;justify-content:space-between;align-items:center;min-height:28px;padding:0 2px 4px;font-size:13px;color:#555}
 #clr{display:none;border:1px solid #d0d4dc;background:#fff;border-radius:6px;padding:3px 10px;font-size:12px;cursor:pointer;color:#31333f}
 #clr:hover{background:#f0f2f6}
-#wrap{border:1px solid #e6e9ef;border-radius:8px;overflow:auto;height:__HEIGHT__px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+#wrap{border:1px solid #9AA9BC;border-top:3px solid #2F6FEB;border-radius:3px;overflow:auto;height:__HEIGHT__px;background:#fff;box-shadow:0 2px 6px rgba(15,35,61,.12)}
 table{border-collapse:separate;border-spacing:0;table-layout:fixed;min-width:100%}
 th,td{padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #eceef3;border-right:1px solid #f1f2f6;text-align:left}
 td{height:35px;line-height:20px}
 td.n{text-align:right;color:#31333f}
-thead th{position:sticky;background:#f7f8fb;z-index:2}
-thead tr.h th{top:0;height:36px;font-weight:400;color:#6b7080;cursor:pointer;user-select:none}
-thead tr.h th:hover{background:#eef0f6}
-thead tr.f th{top:36px;height:40px;padding:4px 5px;background:#fff;cursor:default}
+thead th{position:sticky;background:#1B2B45;z-index:2}
+thead tr.h th{top:0;height:36px;font-weight:600;color:#E2E8F0;font-family:Consolas,'Courier New',monospace;font-size:12.5px;cursor:pointer;user-select:none;border-right:1px solid #33496B;border-bottom:2px solid #2F6FEB}
+thead tr.h th:hover{background:#2A3E5F}
+thead tr.f th{top:36px;height:40px;padding:4px 5px;background:#E9EEF5;cursor:default}
 thead tr.f input{width:100%;height:30px;border:1px solid transparent;background:#f0f2f6;border-radius:6px;padding:0 8px;font-size:13px;font-family:inherit;color:#31333f;outline:none}
 thead tr.f input:focus{border-color:#ff4b4b;background:#fff}
-.ar{font-style:normal;font-size:10px;color:#ff4b4b}
-tbody tr:hover td{background:#f7f9fc}
+.ar{font-style:normal;font-size:10px;color:#60A5FA}
+tbody tr:nth-child(even) td{background:#F5F8FC}tbody tr:hover td{background:#DCE9FF}tbody td.n{background:#E9EEF5;color:#5B6B82;font-family:Consolas,'Courier New',monospace;font-size:12px;border-right:2px solid #B9C5D3}
 </style></head>
 <body>
 <div id="bar"><span id="cnt"></span><button id="clr" type="button">🧹 सर्च साफ़ करें</button></div>
@@ -1336,9 +1336,9 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 
 # ==========================================================
-# 🗄️ MASTER DATABASE SKIN — poore app ko "Master Database Console" jaisa look
-# (Dark console header + status chips, schema-style sidebar, table-style headings,
-#  bottom status bar). Yeh sirf DESIGN hai — koi logic/data nahi badla gaya.
+# 🗄️ MASTER DATABASE SKIN v2 — poora app ek "Database Management Studio" jaisa:
+#   Title-bar window, connection strip, stat tiles, Object Explorer (sidebar tree),
+#   breadcrumb ribbon, table-viewer grids, status bar. Sirf DESIGN — logic same.
 # ==========================================================
 _DB_SKIN_CSS = """
 <style>
@@ -1346,254 +1346,226 @@ _DB_SKIN_CSS = """
 
 :root {
     --db-ink: #0B1220;
-    --db-slate: #111C2E;
-    --db-slate-2: #1A2A44;
-    --db-line: #D5DCE6;
-    --db-teal: #14B8A6;
-    --db-teal-d: #0D9488;
-    --db-teal-l: #5EEAD4;
-    --db-bg: #EDF1F6;
+    --db-navy: #13233D;
+    --db-navy-2: #1B2B45;
+    --db-blue: #2F6FEB;
+    --db-blue-d: #1D4ED8;
+    --db-blue-l: #93C5FD;
+    --db-chrome: #E4E9F0;
+    --db-panel: #F4F7FB;
+    --db-line: #B9C5D3;
+    --db-line-d: #9AA9BC;
+    --db-green: #22C55E;
     --db-mono: 'JetBrains Mono', 'Consolas', 'Courier New', monospace;
 }
 
-/* ---------- Page background: spreadsheet / graph-paper grid ---------- */
+/* ---------- App chrome: grey workspace + white "document window" ---------- */
 [data-testid="stAppViewContainer"], .main {
-    background-color: var(--db-bg) !important;
-    background-image:
-        linear-gradient(rgba(15,23,42,0.045) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(15,23,42,0.045) 1px, transparent 1px) !important;
-    background-size: 28px 28px !important;
+    background: var(--db-chrome) !important; background-image: none !important;
 }
 html, body, [data-testid="stAppViewContainer"] {
     font-family: 'Inter', 'Noto Sans Devanagari', -apple-system, 'Segoe UI', sans-serif !important;
 }
-.block-container { padding-top: 1.4rem !important; padding-bottom: 64px !important; }
+.block-container {
+    background: #FBFCFE !important; border: 1px solid var(--db-line-d); border-radius: 4px;
+    box-shadow: 0 4px 18px rgba(15,35,61,0.14);
+    margin-top: 12px !important; margin-bottom: 12px !important;
+    padding: 1rem 1.6rem 70px 1.6rem !important;
+}
 
-/* ---------- Console header (login + panels) ---------- */
-.db-topbar {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 18px;
-    background: linear-gradient(135deg, #0B1220 0%, #14233B 100%);
-    border: 1px solid #22324D; border-top: 3px solid var(--db-teal);
-    border-radius: 10px; padding: 14px 18px; margin-bottom: 14px;
-    box-shadow: 0 8px 22px rgba(11,18,32,0.28);
-}
-.db-logo {
-    flex-shrink: 0; display: flex; align-items: center; justify-content: center;
-    overflow: hidden; background: #fff; border-radius: 8px;
-    border: 2px solid var(--db-teal); box-shadow: 0 0 0 3px rgba(20,184,166,0.18);
-}
-.db-title { display: flex; flex-direction: column; gap: 2px; min-width: 220px; }
-.db-mantra { color: var(--db-teal-l); font-weight: 700; letter-spacing: 0.4px; line-height: 1.25; }
-.db-sys { color: #FFFFFF; font-family: 'Poppins','Inter',sans-serif; font-weight: 700; line-height: 1.2; }
-.db-sub { font-family: var(--db-mono); font-size: 10.5px; letter-spacing: 1.4px; color: #7C8DA8; margin-top: 4px; }
-.db-chips { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-.db-chip {
-    display: inline-flex; align-items: center; gap: 7px;
-    font-family: var(--db-mono); font-size: 11.5px; color: #CBD5E1;
-    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15);
-    border-radius: 4px; padding: 5px 10px;
-}
-.db-chip em { font-style: normal; color: #7C8DA8; letter-spacing: 0.8px; }
-.db-chip b { color: #FFFFFF; font-weight: 700; }
-.db-dot {
-    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
-    background: #64748B; vertical-align: middle;
-}
-.db-dot.on { background: #22C55E; box-shadow: 0 0 0 3px rgba(34,197,94,0.22), 0 0 8px #22C55E; animation: dbPulse 2s infinite; }
-@keyframes dbPulse { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
-
-/* ---------- Login "terminal" title-bar ---------- */
-.db-authbar {
-    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
-    background: var(--db-ink); color: #CBD5E1; border-radius: 8px;
-    padding: 9px 14px; margin: 6px 0 10px 0; border: 1px solid #22324D;
+/* ---------- Window title-bar + connection strip + stat tiles ---------- */
+.db-win { border: 1px solid #0F1D33; border-radius: 4px; overflow: hidden; margin-bottom: 14px; box-shadow: 0 6px 18px rgba(11,18,32,0.25); }
+.db-win-bar {
+    display: flex; align-items: center; gap: 12px; padding: 7px 12px;
+    background: linear-gradient(180deg, #1F3A63 0%, #13233D 100%); color: #E2E8F0;
+    font-family: var(--db-mono); font-size: 12px; letter-spacing: 0.6px;
 }
 .db-dots i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
-.db-dots i:nth-child(1) { background: #EF4444; }
-.db-dots i:nth-child(2) { background: #F59E0B; }
-.db-dots i:nth-child(3) { background: #22C55E; }
-.db-auth-title { font-family: var(--db-mono); font-size: 12.5px; font-weight: 700; letter-spacing: 1.2px; color: #FFFFFF; }
-.db-term { margin-left: auto; font-family: var(--db-mono); font-size: 12px; color: var(--db-teal-l); }
-.db-cursor { text-decoration: none; animation: dbBlink 1s steps(2) infinite; }
-@keyframes dbBlink { 0% { opacity: 1; } 50% { opacity: 0; } }
+.db-dots i:nth-child(1) { background: #EF4444; } .db-dots i:nth-child(2) { background: #F59E0B; } .db-dots i:nth-child(3) { background: #22C55E; }
+.db-win-title { font-weight: 700; color: #FFFFFF; }
+.db-win-ctl { margin-left: auto; color: #8CA0BD; letter-spacing: 6px; }
+.db-win-body { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; padding: 14px 18px; background: linear-gradient(135deg, #0F1D33 0%, #17294A 100%); }
+.db-logo { flex-shrink: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #fff; border-radius: 4px; border: 2px solid var(--db-blue); box-shadow: 0 0 0 3px rgba(47,111,235,0.22); }
+.db-title { display: flex; flex-direction: column; gap: 3px; min-width: 240px; flex: 1; }
+.db-mantra { color: var(--db-blue-l); font-weight: 700; letter-spacing: 0.4px; line-height: 1.25; }
+.db-sys { color: #FFFFFF; font-family: 'Poppins','Inter',sans-serif; font-weight: 700; line-height: 1.2; }
+.db-conn { font-family: var(--db-mono); font-size: 11px; color: #7C8DA8; margin-top: 5px; letter-spacing: 0.3px; }
+.db-conn b { color: #A7F3D0; font-weight: 500; }
+.db-tiles { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.db-tile { min-width: 104px; padding: 8px 14px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.16); border-top: 3px solid var(--db-blue); border-radius: 3px; }
+.db-tile span { display: block; font-family: var(--db-mono); font-size: 9.5px; letter-spacing: 1.4px; color: #8CA0BD; }
+.db-tile b { display: block; font-family: var(--db-mono); font-size: 20px; color: #FFFFFF; line-height: 1.25; }
+.db-tile.ok { border-top-color: var(--db-green); } .db-tile.ok b { color: #86EFAC; font-size: 15px; line-height: 1.9; }
+.db-tile.warn { border-top-color: #F59E0B; } .db-tile.warn b { color: #FCD34D; font-size: 15px; line-height: 1.9; }
+.db-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 22px; padding: 6px 14px; background: #0A1424; border-top: 1px solid #22324D; font-family: var(--db-mono); font-size: 11.5px; color: #94A3B8; }
+.db-strip b { color: #E2E8F0; font-weight: 500; }
+.db-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #F59E0B; margin-right: 6px; vertical-align: middle; }
+.db-dot.on { background: var(--db-green); box-shadow: 0 0 0 3px rgba(34,197,94,0.22), 0 0 8px var(--db-green); animation: dbPulse 2s infinite; }
+@keyframes dbPulse { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
 
-/* ---------- Session strip (after login) ---------- */
-.db-session {
-    display: flex; align-items: center; gap: 10px; min-height: 42px;
-    background: #FFFFFF; border: 1px solid var(--db-line); border-left: 4px solid #22C55E;
-    border-radius: 6px; padding: 8px 14px; font-size: 13.5px; color: #1B2430;
-    font-family: 'Inter','Noto Sans Devanagari',sans-serif;
-    box-shadow: 0 1px 4px rgba(15,42,74,0.08);
+/* ---------- Login: "Connect to Server" dialog ---------- */
+.db-dialog-head {
+    display: flex; align-items: center; gap: 10px; padding: 9px 14px; margin-top: 8px;
+    background: linear-gradient(180deg, #1F3A63 0%, #13233D 100%); color: #FFFFFF;
+    border: 1px solid #0F1D33; border-radius: 4px 4px 0 0;
+    font-family: var(--db-mono); font-size: 13px; font-weight: 700; letter-spacing: 0.8px;
 }
-.db-session b { font-family: var(--db-mono); color: var(--db-ink); }
+.db-dialog-head .db-x { margin-left: auto; color: #8CA0BD; font-weight: 400; }
+.db-props { width: 100%; border-collapse: collapse; background: #FFFFFF; border: 1px solid var(--db-line-d); border-top: none; }
+.db-props td { padding: 7px 14px; border-bottom: 1px solid #DDE4EC; font-size: 13px; }
+.db-props td:first-child { width: 190px; background: #EEF2F7; color: #475569; font-family: var(--db-mono); font-size: 12px; border-right: 1px solid #DDE4EC; }
+.db-props td:last-child { font-family: var(--db-mono); font-weight: 700; color: var(--db-navy); }
+.db-props td i { font-style: normal; color: #16A34A; }
+
+/* ---------- Breadcrumb ribbon (panel ke upar) ---------- */
+.db-ribbon {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 2px 0 14px 0; padding: 7px 12px;
+    background: var(--db-panel); border: 1px solid var(--db-line); border-left: 4px solid var(--db-blue); border-radius: 3px;
+    font-family: var(--db-mono); font-size: 12.5px; color: #475569;
+}
+.db-ribbon b { color: var(--db-navy); }
+.db-ribbon s { text-decoration: none; color: #94A3B8; padding: 0 2px; }
+.db-ribbon .db-rib-r { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+.db-badge { padding: 2px 9px; border: 1px solid var(--db-line-d); background: #FFFFFF; border-radius: 3px; font-size: 11.5px; color: #334155; }
+.db-badge b { color: var(--db-blue-d); }
+.db-badge.ok { border-color: #86EFAC; background: #F0FDF4; } .db-badge.ok b { color: #15803D; }
+
+.db-session {
+    display: flex; align-items: center; gap: 10px; min-height: 42px; background: #FFFFFF;
+    border: 1px solid var(--db-line); border-left: 4px solid var(--db-green); border-radius: 3px;
+    padding: 8px 14px; font-size: 13.5px; color: #1B2430; box-shadow: 0 1px 3px rgba(15,35,61,0.08);
+}
+.db-session b { font-family: var(--db-mono); color: var(--db-navy); }
 .db-session .db-sep { color: #94A3B8; }
 
 /* ---------- Bottom status bar ---------- */
 .db-footer {
     position: fixed; left: 0; right: 0; bottom: 0; height: 28px; z-index: 99;
     display: flex; align-items: center; gap: 22px; padding: 0 16px;
-    background: var(--db-ink); border-top: 2px solid var(--db-teal);
-    font-family: var(--db-mono); font-size: 11px; color: #94A3B8; letter-spacing: 0.4px;
-    white-space: nowrap; overflow: hidden;
+    background: var(--db-ink); border-top: 2px solid var(--db-blue);
+    font-family: var(--db-mono); font-size: 11px; color: #94A3B8; letter-spacing: 0.4px; white-space: nowrap; overflow: hidden;
 }
 .db-footer b { color: #E2E8F0; font-weight: 500; }
 .db-footer .db-foot-r { margin-left: auto; color: #64748B; }
 
-/* ---------- Headings: panel title = table title-bar ---------- */
+/* ---------- Headings: panel title = table object tab, subheader = grid group header ---------- */
 .stMarkdown h2, div[data-testid="stHeadingWithActionElements"] h2 {
-    display: block !important;
-    background: linear-gradient(135deg, #0B1220 0%, #14233B 100%) !important;
-    color: #FFFFFF !important;
-    border: none !important; border-bottom: 3px solid var(--db-teal) !important;
-    border-radius: 8px !important;
-    padding: 11px 16px !important; margin-bottom: 14px !important;
-    font-size: 1.28rem !important; letter-spacing: 0.2px;
+    display: block !important; background: #FFFFFF !important; color: var(--db-navy) !important;
+    border: 1px solid var(--db-line-d) !important; border-top: 3px solid var(--db-blue) !important;
+    border-radius: 3px !important; padding: 9px 14px !important; margin-bottom: 14px !important;
+    font-size: 1.2rem !important; box-shadow: 0 2px 6px rgba(15,35,61,0.10);
 }
-div[data-testid="stHeadingWithActionElements"] h2 *, .stMarkdown h2 * { color: #FFFFFF !important; }
+div[data-testid="stHeadingWithActionElements"] h2 *, .stMarkdown h2 * { color: var(--db-navy) !important; }
 div[data-testid="stHeadingWithActionElements"] h2::before {
-    content: "TABLE ▸"; font-family: var(--db-mono); font-size: 11px; font-weight: 700;
-    color: var(--db-teal-l); letter-spacing: 1.4px; margin-right: 10px;
-    padding: 3px 7px; border: 1px solid rgba(94,234,212,0.5); border-radius: 3px; vertical-align: middle;
+    content: "▤ TABLE"; font-family: var(--db-mono); font-size: 11px; font-weight: 700; letter-spacing: 1.2px;
+    color: var(--db-blue-d); background: #E8F0FF; border: 1px solid #BBD2FF; border-radius: 3px;
+    padding: 3px 8px; margin-right: 12px; vertical-align: middle;
 }
 .stMarkdown h3, div[data-testid="stHeadingWithActionElements"] h3 {
-    display: block !important;
-    border-left: 4px solid var(--db-teal) !important;
-    background: linear-gradient(90deg, rgba(20,184,166,0.12), rgba(20,184,166,0) 70%) !important;
-    padding: 6px 12px !important; border-radius: 0 6px 6px 0; color: var(--db-ink) !important;
-    font-size: 1.08rem !important;
+    display: block !important; background: #DDE4EC !important; border: 1px solid var(--db-line) !important;
+    border-left: 4px solid var(--db-blue) !important; border-radius: 3px !important;
+    padding: 6px 12px !important; color: var(--db-navy) !important; font-size: 1rem !important;
 }
-.stMarkdown h1, div[data-testid="stHeadingWithActionElements"] h1 {
-    border-bottom: 3px solid var(--db-teal) !important;
-}
+div[data-testid="stHeadingWithActionElements"] h3::before { content: "▾ "; font-family: var(--db-mono); color: var(--db-blue-d); }
+.stMarkdown h1, div[data-testid="stHeadingWithActionElements"] h1 { border-bottom: 3px solid var(--db-blue) !important; }
 
-/* ---------- Forms = record cards ---------- */
+/* ---------- Forms = record editor ---------- */
 [data-testid="stForm"] {
-    background: #FFFFFF !important; border: 1px solid #C9D3E0 !important;
-    border-top: 3px solid var(--db-teal) !important; border-radius: 10px !important;
-    padding: 18px 18px 12px 18px !important;
-    box-shadow: 0 6px 18px rgba(15,42,74,0.10) !important;
+    background: #FFFFFF !important; border: 1px solid var(--db-line-d) !important; border-top: none !important;
+    border-radius: 0 0 4px 4px !important; padding: 18px 18px 12px 18px !important;
+    box-shadow: 0 4px 12px rgba(15,35,61,0.10) !important;
 }
 
-/* ---------- Inputs: field-label look ---------- */
-label[data-testid="stWidgetLabel"] p {
-    font-size: 12.5px !important; font-weight: 600 !important; color: #334155 !important; letter-spacing: 0.2px;
-}
+/* ---------- Inputs: field-label + monospace value ---------- */
+label[data-testid="stWidgetLabel"] p { font-size: 12.5px !important; font-weight: 600 !important; color: #334155 !important; }
 .stTextInput input, .stNumberInput input, .stTextArea textarea {
-    font-family: var(--db-mono), 'Noto Sans Devanagari', monospace !important;
-    font-size: 13.5px !important; background: #FFFFFF !important;
-    border: 1px solid #C9D3E0 !important; border-radius: 5px !important;
+    font-family: var(--db-mono), 'Noto Sans Devanagari', monospace !important; font-size: 13.5px !important;
+    background: #FFFFFF !important; border: 1px solid var(--db-line-d) !important; border-radius: 3px !important;
 }
-.stSelectbox div[data-baseweb="select"] > div { border-radius: 5px !important; border-color: #C9D3E0 !important; background: #FFFFFF !important; }
-.stTextInput input:focus, .stNumberInput input:focus, .stTextArea textarea:focus {
-    border-color: var(--db-teal) !important; box-shadow: 0 0 0 2px rgba(20,184,166,0.25) !important;
-}
+.stSelectbox div[data-baseweb="select"] > div { border-radius: 3px !important; border-color: var(--db-line-d) !important; background: #FFFFFF !important; }
+.stTextInput input:focus, .stNumberInput input:focus, .stTextArea textarea:focus { border-color: var(--db-blue) !important; box-shadow: 0 0 0 2px rgba(47,111,235,0.25) !important; }
 
-/* ---------- Buttons ---------- */
+/* ---------- Buttons: flat toolbar buttons ---------- */
 .stButton > button, .stDownloadButton > button, [data-testid="stFormSubmitButton"] > button {
-    border-radius: 6px !important; font-weight: 600 !important; letter-spacing: 0.2px;
-    padding: 0.55rem 1.1rem !important;
+    border-radius: 3px !important; font-weight: 600 !important; padding: 0.5rem 1.1rem !important;
 }
 .stButton > button[kind="primary"], button[data-testid="stBaseButton-primary"],
 [data-testid="stFormSubmitButton"] > button[kind^="primary"], button[data-testid="stBaseButton-primaryFormSubmit"] {
-    background: linear-gradient(135deg, #0B1220 0%, #1E3A5F 100%) !important;
-    border: 1px solid #0B1220 !important; border-bottom: 3px solid var(--db-teal) !important; color: #FFFFFF !important;
+    background: linear-gradient(180deg, #2F6FEB 0%, #1D4ED8 100%) !important; border: 1px solid #1E40AF !important; color: #FFFFFF !important;
 }
 .stButton > button[kind="primary"]:hover, button[data-testid="stBaseButton-primary"]:hover,
 [data-testid="stFormSubmitButton"] > button[kind^="primary"]:hover, button[data-testid="stBaseButton-primaryFormSubmit"]:hover {
-    box-shadow: 0 6px 16px rgba(20,184,166,0.38) !important; transform: translateY(-1px);
+    background: linear-gradient(180deg, #4F86F7 0%, #2F6FEB 100%) !important; box-shadow: 0 3px 10px rgba(47,111,235,0.40) !important;
 }
 .stButton > button[kind="secondary"], button[data-testid="stBaseButton-secondary"],
 [data-testid="stFormSubmitButton"] > button[kind^="secondary"], button[data-testid="stBaseButton-secondaryFormSubmit"] {
-    background: #FFFFFF !important; color: var(--db-ink) !important; border: 1.5px solid #0B1220 !important;
+    background: linear-gradient(180deg, #FFFFFF 0%, #EEF2F7 100%) !important; color: var(--db-navy) !important; border: 1px solid var(--db-line-d) !important;
 }
 .stButton > button[kind="secondary"]:hover, button[data-testid="stBaseButton-secondary"]:hover,
 [data-testid="stFormSubmitButton"] > button[kind^="secondary"]:hover, button[data-testid="stBaseButton-secondaryFormSubmit"]:hover {
-    background: #E6FAF7 !important; border-color: var(--db-teal-d) !important;
+    background: #E3EDFF !important; border-color: var(--db-blue) !important;
 }
-.stDownloadButton > button {
-    background: linear-gradient(135deg, #0D9488 0%, #14B8A6 100%) !important; color: #fff !important; border: none !important;
-}
-.stDownloadButton > button:hover { box-shadow: 0 6px 16px rgba(20,184,166,0.40) !important; }
+.stDownloadButton > button { background: linear-gradient(180deg, #16A34A 0%, #15803D 100%) !important; color: #fff !important; border: 1px solid #166534 !important; }
 
-/* ---------- Tables / data grids ---------- */
+/* ---------- Data grids ---------- */
 div[data-testid="stDataFrame"], div[data-testid="stDataEditor"] {
-    border: 1px solid #C9D3E0 !important; border-top: 3px solid var(--db-teal) !important;
-    border-radius: 8px !important; box-shadow: 0 4px 14px rgba(15,42,74,0.10) !important; background: #fff;
+    border: 1px solid var(--db-line-d) !important; border-top: 3px solid var(--db-blue) !important;
+    border-radius: 3px !important; box-shadow: 0 2px 6px rgba(15,35,61,0.12) !important; background: #fff;
 }
 div[data-testid="stDataFrame"] [role="columnheader"], div[data-testid="stDataEditor"] [role="columnheader"] {
-    background: var(--db-ink) !important; color: #E2E8F0 !important; font-weight: 600 !important;
+    background: var(--db-navy-2) !important; color: #E2E8F0 !important; font-weight: 600 !important;
 }
 
 /* ---------- Tabs / expanders / metrics / alerts ---------- */
-div[data-baseweb="tab-list"] { gap: 4px; border-bottom: 1px solid var(--db-line); }
-button[data-baseweb="tab"] { font-weight: 600 !important; border-radius: 6px 6px 0 0 !important; }
-button[data-baseweb="tab"][aria-selected="true"] {
-    color: var(--db-teal-d) !important; background: rgba(20,184,166,0.10) !important;
-}
-div[data-baseweb="tab-highlight"] { background-color: var(--db-teal) !important; height: 3px !important; }
-details {
-    background: #FFFFFF !important; border: 1px solid var(--db-line) !important;
-    border-left: 4px solid var(--db-teal) !important; border-radius: 8px !important;
-}
-div[data-testid="stMetric"] {
-    background: #FFFFFF; border: 1px solid var(--db-line); border-left: 4px solid var(--db-teal);
-    border-radius: 8px; padding: 10px 14px; box-shadow: 0 1px 4px rgba(15,42,74,0.08);
-}
+div[data-baseweb="tab-list"] { gap: 2px; border-bottom: 1px solid var(--db-line-d); }
+button[data-baseweb="tab"] { font-weight: 600 !important; border-radius: 3px 3px 0 0 !important; background: #E9EEF5 !important; border: 1px solid var(--db-line) !important; border-bottom: none !important; }
+button[data-baseweb="tab"][aria-selected="true"] { color: var(--db-blue-d) !important; background: #FFFFFF !important; border-top: 3px solid var(--db-blue) !important; }
+div[data-baseweb="tab-highlight"] { background-color: transparent !important; height: 0 !important; }
+details { background: #FFFFFF !important; border: 1px solid var(--db-line) !important; border-left: 4px solid var(--db-blue) !important; border-radius: 3px !important; }
+div[data-testid="stMetric"] { background: #FFFFFF; border: 1px solid var(--db-line); border-left: 4px solid var(--db-blue); border-radius: 3px; padding: 10px 14px; box-shadow: 0 1px 3px rgba(15,35,61,0.08); }
 div[data-testid="stMetricLabel"] p { font-family: var(--db-mono); font-size: 11px !important; letter-spacing: 1px; color: #64748B !important; text-transform: uppercase; }
-div[data-testid="stAlert"] { border-radius: 6px !important; }
+div[data-testid="stAlert"] { border-radius: 3px !important; }
 div[data-testid="stCaptionContainer"], .stCaption { color: #64748B !important; }
 hr { border-top: 1px dashed #B8C4D4 !important; }
 
-/* ---------- Sidebar = database explorer (schema tree) ---------- */
-[data-testid="stSidebar"] {
-    background: linear-gradient(180deg, #0B1220 0%, #0E1A2E 100%) !important;
-    border-right: 1px solid #1E2D47 !important;
-}
+/* ---------- Sidebar = Object Explorer (tree) ---------- */
+[data-testid="stSidebar"] { background: linear-gradient(180deg, #0B1220 0%, #0E1A2E 100%) !important; border-right: 1px solid #1E2D47 !important; }
 [data-testid="stSidebar"] * { color: #E2E8F0 !important; }
 [data-testid="stSidebar"] label[data-testid="stWidgetLabel"] p {
-    font-family: var(--db-mono) !important; font-size: 11.5px !important; font-weight: 700 !important;
-    color: var(--db-teal-l) !important; letter-spacing: 1.4px !important;
-    border-bottom: 1px dashed rgba(94,234,212,0.35) !important; padding-bottom: 8px !important;
+    font-family: var(--db-mono) !important; font-size: 11px !important; font-weight: 700 !important; color: var(--db-blue-l) !important;
+    letter-spacing: 1.6px !important; border-bottom: 1px dashed rgba(147,197,253,0.35) !important; padding-bottom: 8px !important;
 }
-[data-testid="stSidebar"] div[role="radiogroup"] { gap: 3px !important; }
-[data-testid="stSidebar"] div[role="radiogroup"] label {
-    background: transparent !important; border: none !important;
-    border-left: 3px solid transparent !important; border-radius: 4px !important;
-    padding: 9px 12px !important; transform: none !important; box-shadow: none !important;
-}
-[data-testid="stSidebar"] div[role="radiogroup"] label p {
-    font-family: var(--db-mono), 'Noto Sans Devanagari', monospace !important; font-size: 12.5px !important;
-}
-[data-testid="stSidebar"] div[role="radiogroup"] label p::before { content: "▤  "; color: var(--db-teal); }
-[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
-    background: rgba(20,184,166,0.12) !important; border-left-color: var(--db-teal) !important; transform: none !important;
-}
-[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) {
-    background: rgba(20,184,166,0.22) !important; border-left-color: var(--db-teal-l) !important; box-shadow: none !important;
-}
-[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) p { color: #FFFFFF !important; font-weight: 700 !important; }
-[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) p::before { color: var(--db-teal-l); content: "▣  "; }
-
 .db-side-head { display: flex; align-items: center; gap: 11px; padding: 2px 2px 12px 2px; margin-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.12); }
-.db-side-ico {
-    width: 40px; height: 40px; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
-    background: linear-gradient(135deg, #0D9488, #14B8A6); font-size: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.35);
-}
-.db-side-user { font-family: var(--db-mono); font-size: 13px; font-weight: 700; color: var(--db-teal-l) !important; }
+.db-side-ico { width: 40px; height: 40px; border-radius: 4px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #1D4ED8, #2F6FEB); font-size: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.35); }
+.db-side-user { font-family: var(--db-mono); font-size: 13px; font-weight: 700; color: var(--db-blue-l) !important; }
 .db-side-meta { font-family: var(--db-mono); font-size: 10.5px; color: #8CA0BD !important; letter-spacing: 0.5px; }
 .db-side-stats { display: flex; gap: 8px; margin: 0 0 14px 0; }
-.db-side-stats div { flex: 1; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-radius: 5px; padding: 6px 9px; }
+.db-side-stats div { flex: 1; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-top: 2px solid var(--db-blue); border-radius: 3px; padding: 6px 9px; }
 .db-side-stats b { display: block; font-family: var(--db-mono); font-size: 15px; color: #FFFFFF !important; }
 .db-side-stats span { font-family: var(--db-mono); font-size: 9.5px; letter-spacing: 1.2px; color: #8CA0BD !important; }
+.db-tree-root, .db-tree-folder { font-family: var(--db-mono); font-size: 12px; letter-spacing: 0.3px; padding: 3px 4px; color: #CBD5E1 !important; }
+.db-tree-root { font-weight: 700; color: #FFFFFF !important; }
+.db-tree-folder { padding-left: 18px; color: #FCD34D !important; }
+[data-testid="stSidebar"] div[role="radiogroup"] { gap: 1px !important; }
+[data-testid="stSidebar"] div[role="radiogroup"] label {
+    background: transparent !important; border: none !important; border-left: 3px solid transparent !important; border-radius: 2px !important;
+    padding: 7px 10px 7px 34px !important; transform: none !important; box-shadow: none !important;
+}
+[data-testid="stSidebar"] div[role="radiogroup"] label p { font-family: var(--db-mono), 'Noto Sans Devanagari', monospace !important; font-size: 12.5px !important; }
+[data-testid="stSidebar"] div[role="radiogroup"] label p::before { content: "▤  "; color: var(--db-blue-l); }
+[data-testid="stSidebar"] div[role="radiogroup"] label:hover { background: rgba(47,111,235,0.16) !important; border-left-color: var(--db-blue) !important; transform: none !important; }
+[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) { background: rgba(47,111,235,0.32) !important; border-left-color: #60A5FA !important; box-shadow: none !important; }
+[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) p { color: #FFFFFF !important; font-weight: 700 !important; }
+[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) p::before { content: "▣  "; color: #93C5FD; }
 
-@media print { .db-footer, .db-topbar, .db-session, .db-authbar { display: none !important; } }
+@media print { .db-footer, .db-win, .db-session, .db-ribbon, .db-dialog-head, .db-props { display: none !important; } }
 </style>
 """
 st.markdown(_DB_SKIN_CSS, unsafe_allow_html=True)
 
 
 def _db_stats():
-    """Live database ke (records, fields) — header chips / status bar ke liye."""
+    """Live database ke (records, fields) — header tiles / status bar ke liye."""
     try:
         return int(len(live_db)), int(len(live_db.columns))
     except Exception:
@@ -1601,37 +1573,44 @@ def _db_stats():
 
 
 def _db_console_header(mantra, sys_title, img_base64, logo_w, logo_h, logo_fit,
-                       mantra_px, title_px, chips, scale=1.0):
-    """Dark 'database console' header: logo + title + status chips."""
+                       mantra_px, title_px, tiles, strip_html, scale=1.0):
+    """'Database Studio' window: title-bar + (logo, title, stat tiles) + connection strip."""
     _lw, _lh = max(40, int(int(logo_w) * scale)), max(40, int(int(logo_h) * scale))
     if img_base64:
         _logo_inner = (f"<img src='{img_base64}' style='width:100%;height:100%;"
                        f"object-fit:{logo_fit};display:block;'>")
     else:
         _logo_inner = "<span style='font-size:34px;'>🗄️</span>"
-    _chips_html = ""
-    for _lbl, _val, _on in chips:
-        _dot = "<i class='db-dot on'></i>" if _on else ""
-        _chips_html += f"<span class='db-chip'>{_dot}<em>{_lbl}</em><b>{_val}</b></span>"
+    _tiles_html = "".join(
+        f"<div class='db-tile {_tone}'><span>{_lbl}</span><b>{_val}</b></div>"
+        for _lbl, _val, _tone in tiles
+    )
     return (
-        "<div class='db-topbar print-hide'>"
+        "<div class='db-win print-hide'>"
+        "<div class='db-win-bar'><span class='db-dots'><i></i><i></i><i></i></span>"
+        f"<span class='db-win-title'>🗄️ MASTER DATABASE &nbsp;—&nbsp; {sys_title}</span>"
+        "<span class='db-win-ctl'>▁ ▢ ✕</span></div>"
+        "<div class='db-win-body'>"
         f"<div class='db-logo' style='width:{_lw}px;height:{_lh}px;'>{_logo_inner}</div>"
         "<div class='db-title'>"
         f"<div class='db-mantra' style='font-size:{mantra_px}px;'>{mantra}</div>"
         f"<div class='db-sys' style='font-size:{title_px}px;'>{sys_title}</div>"
-        "<div class='db-sub'>MASTER DATA REPOSITORY &nbsp;·&nbsp; SINGLE SOURCE OF TRUTH</div>"
+        "<div class='db-conn'>server=<b>master_live_db</b>; schema=<b>dbo</b>; mode=<b>shared-live</b>; encrypt=<b>true</b></div>"
         "</div>"
-        f"<div class='db-chips'>{_chips_html}</div>"
+        f"<div class='db-tiles'>{_tiles_html}</div>"
+        "</div>"
+        f"<div class='db-strip'>{strip_html}</div>"
         "</div>"
     )
 
 
-# 🗄️ Neeche ka status bar (sab screens par) — DB console jaisa
+# 🗄️ Neeche ka status bar (sab screens par)
 _foot_rows, _foot_cols = _db_stats()
 _foot_user = _html_escape_lib.escape(str(st.session_state.get("logged_username") or "GUEST")).upper()
+_foot_state = "CONNECTED" if st.session_state.get("user_role") else "NOT CONNECTED"
 st.markdown(
     "<div class='db-footer print-hide'>"
-    "<span><i class='db-dot on'></i>&nbsp; CONNECTED</span>"
+    f"<span><i class='db-dot {'on' if st.session_state.get('user_role') else ''}'></i>{_foot_state}</span>"
     "<span>DB: <b>master_live_db</b></span>"
     f"<span>RECORDS: <b>{_foot_rows:,}</b></span>"
     f"<span>FIELDS: <b>{_foot_cols}</b></span>"
@@ -1658,13 +1637,16 @@ if st.session_state.user_role is None:
     if show_header:
         img_base64 = get_image_base64(logo_file_path)
         
-        # 🗄️ Master-Database console header (logo + title + live status chips)
+        # 🗄️ Master-Database Studio window (title-bar + stat tiles + connection strip)
         _lr, _lc = _db_stats()
         header_html = _db_console_header(
             mantra, sys_title, img_base64, logo_w, logo_h, logo_fit,
             mantra_font_px, title_font_px,
-            [("STATUS", "ONLINE", True), ("RECORDS", f"{_lr:,}", False),
-             ("FIELDS", _lc, False), ("ACCESS", "SECURED", False)]
+            [("STATUS", "OFFLINE", "warn"), ("TABLES", len(DEFAULT_PANELS), ""),
+             ("RECORDS", f"{_lr:,}", ""), ("FIELDS", _lc, "")],
+            "<span><i class='db-dot'></i>NOT CONNECTED</span>"
+            "<span>authentication: <b>required</b></span>"
+            "<span>protocol: <b>secure-gateway</b></span>"
         )
         st.markdown(header_html, unsafe_allow_html=True)
 
@@ -1752,18 +1734,21 @@ if st.session_state.user_role is None:
                 st.info("इस Subject/Year के लिए अभी Syllabus उपलब्ध नहीं है।")
 
     if not st.session_state.show_login_form:
-        if st.button("🔐 Connect to Database — Click Here to Open Secure Login System", type="primary", use_container_width=True):
+        if st.button("🔌 Connect to Database — Click Here to Open Secure Login System", type="primary", use_container_width=True):
             st.session_state.show_login_form = True
             st.rerun()
 
     if st.session_state.show_login_form:
-        # 🗄️ Terminal-style title-bar + record-card jaisa login form
+        # 🔌 SSMS / DBeaver jaisa "Connect to Server" dialog
         st.markdown(
-            "<div class='db-authbar'>"
-            "<span class='db-dots'><i></i><i></i><i></i></span>"
-            "<span class='db-auth-title'>AUTHENTICATION &nbsp;·&nbsp; SECURE GATEWAY</span>"
-            "<span class='db-term'>&gt; connect --master_db <u class='db-cursor'>_</u></span>"
-            "</div>",
+            "<div class='db-dialog-head'>🔌 Connect to Server<span class='db-x'>✕</span></div>"
+            "<table class='db-props'>"
+            "<tr><td>Server type</td><td>Database Engine</td></tr>"
+            "<tr><td>Server name</td><td>master_live_db</td></tr>"
+            "<tr><td>Database</td><td>Permanent Shared Live Database</td></tr>"
+            "<tr><td>Authentication</td><td>Panel Account &nbsp;(User ID + Password)</td></tr>"
+            "<tr><td>Encryption</td><td><i>● Enabled</i></td></tr>"
+            "</table>",
             unsafe_allow_html=True
         )
         with st.form("db_login_form", clear_on_submit=False):
@@ -1772,16 +1757,16 @@ if st.session_state.user_role is None:
             with col_l1:
                 user_list_options = list(st.session_state.credentials.keys())
                 def get_lbl(uid): return st.session_state.credentials[uid].get("label", uid)
-                user_input = st.selectbox("👤 Select Your User ID / Panel Account:", options=user_list_options, format_func=get_lbl)
+                user_input = st.selectbox("👤 Login — Select Your User ID / Panel Account:", options=user_list_options, format_func=get_lbl)
 
             with col_l2:
-                password_input = st.text_input("🔑 Enter Secure Password:", type="password")
+                password_input = st.text_input("🔑 Password — Enter Secure Password:", type="password")
 
             c_btn1, c_btn2 = st.columns(2)
             with c_btn1:
-                login_clicked = st.form_submit_button("🔓 Verify & Access System", type="primary", use_container_width=True)
+                login_clicked = st.form_submit_button("🔌 Connect — Verify & Access System", type="primary", use_container_width=True)
             with c_btn2:
-                close_clicked = st.form_submit_button("❌ Close Login Windows", type="secondary", use_container_width=True)
+                close_clicked = st.form_submit_button("✖ Cancel — Close Login Windows", type="secondary", use_container_width=True)
 
         if login_clicked:
             if user_input in st.session_state.credentials and st.session_state.credentials[user_input]["password"] == password_input:
@@ -1821,15 +1806,19 @@ else:
     if show_header:
         img_base64 = get_image_base64(logo_file_path)
         
-        # 🗄️ Panel ke upar bhi Master-Database console header
+        # 🗄️ Panel ke upar bhi Master-Database Studio window
         _pr, _pc = _db_stats()
+        _u_esc = _html_escape_lib.escape(str(username)).upper()
+        _r_esc = _html_escape_lib.escape(str(role)).upper()
         panel_header_html = _db_console_header(
             mantra, sys_title, img_base64, logo_w, logo_h, logo_fit,
             mantra_font_px, title_font_px,
-            [("STATUS", "CONNECTED", True),
-             ("USER", _html_escape_lib.escape(str(username)).upper(), False),
-             ("ROLE", _html_escape_lib.escape(str(role)).upper(), False),
-             ("RECORDS", f"{_pr:,}", False), ("FIELDS", _pc, False)],
+            [("STATUS", "ONLINE", "ok"), ("TABLES", len(DEFAULT_PANELS), ""),
+             ("RECORDS", f"{_pr:,}", ""), ("FIELDS", _pc, "")],
+            "<span><i class='db-dot on'></i>CONNECTED</span>"
+            f"<span>user: <b>{_u_esc}</b></span>"
+            f"<span>role: <b>{_r_esc}</b></span>"
+            "<span>server: <b>master_live_db</b></span>",
             scale=0.7
         )
         st.markdown(panel_header_html, unsafe_allow_html=True)
@@ -1891,13 +1880,29 @@ else:
                 <div><b>{_sr:,}</b><span>RECORDS</span></div>
                 <div><b>{_sc}</b><span>FIELDS</span></div>
             </div>
+            <div class="db-tree-root">▾ 🗄️ master_live_db</div>
+            <div class="db-tree-folder">▾ 📁 Tables ({len(active_tabs_names)})</div>
             """,
             unsafe_allow_html=True
         )
-        selected_tab_ui = st.sidebar.radio("🗄️ DATABASE MODULES (Navigate):", options=active_tabs_names)
+        selected_tab_ui = st.sidebar.radio("OBJECT EXPLORER", options=active_tabs_names)
         
         # 🎯 यहाँ फिक्स किया गया है (अंतिम भाग [0] को जोड़कर इसे दोबारा स्ट्रिंग बनाया गया है)
         current_panel_id = selected_tab_ui.split(" : ")[0]
+
+        # 🗄️ Breadcrumb ribbon: server › schema › table (panel) + live counts
+        _br, _bc = _db_stats()
+        st.markdown(
+            "<div class='db-ribbon print-hide'>"
+            "<span>🗄️ master_live_db <s>›</s> dbo <s>›</s> Tables <s>›</s> "
+            f"<b>{_html_escape_lib.escape(str(selected_tab_ui))}</b></span>"
+            "<span class='db-rib-r'>"
+            f"<span class='db-badge'>ROWS <b>{_br:,}</b></span>"
+            f"<span class='db-badge'>COLS <b>{_bc}</b></span>"
+            f"<span class='db-badge ok'>ACCESS <b>{_html_escape_lib.escape(str(role)).upper()}</b></span>"
+            "</span></div>",
+            unsafe_allow_html=True
+        )
 
         # ----------------------------------------------------------------------
         # P1: PANEL ENTRY MODULE (3 Scroll Lists & Multi-Format Upload System)
