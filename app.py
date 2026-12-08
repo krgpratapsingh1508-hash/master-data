@@ -6097,6 +6097,17 @@ else:
                     if main_file_db.empty:
                         st.info("💡 अन्य फ़ाइल से मर्ज करने के लिए मुख्य पैनल में कम से कम एक डेटा रिकॉर्ड होना आवश्यक है।")
                     else:
+                        # 🆕 Sirf wahi columns dikhao jo selected Anya File me asli data ke saath maujood hain
+                        # (staging me baaki files ke khali columns nahi aayenge)
+                        _anya_hidden_cols = ["Uploaded File Name", "Target Panel Visibility"]
+                        anya_real_cols = [
+                            c for c in anya_file_subset.columns
+                            if c not in _anya_hidden_cols
+                            and anya_file_subset[c].fillna("").astype(str).str.strip().replace("nan", "").ne("").any()
+                        ]
+                        if not anya_real_cols:
+                            anya_real_cols = [c for c in anya_file_subset.columns if c not in _anya_hidden_cols]
+
                         col_m1, col_m2 = st.columns(2)
                         with col_m1:
                             main_match_key = st.selectbox(
@@ -6107,14 +6118,14 @@ else:
                         with col_m2:
                             anya_match_key = st.selectbox(
                                 "Anya File का मैचिंग कॉलम चुनें (जैसे Application Number):",
-                                options=list(anya_file_subset.columns),
+                                options=anya_real_cols,
                                 key="xl_anya_match_key_v15"
                             )
                             
                         anya_return_cols = st.multiselect(
                             "Anya File के वे कॉलम्स चुनें जिनका डेटा Main File में भरना है (जैसे B, C, D कॉलम्स):",
-                            options=[c for c in anya_file_subset.columns if c not in ["Uploaded File Name", "Target Panel Visibility"]],
-                            default=[c for c in ["Student Name", "Father Name", "Mother Name", "Unique ID", "Roll No.", "Enrollment No."] if c in anya_file_subset.columns],
+                            options=anya_real_cols,
+                            default=[c for c in ["Student Name", "Father Name", "Mother Name", "Unique ID", "Roll No.", "Enrollment No."] if c in anya_real_cols],
                             key="xl_anya_return_cols_v15"
                         )
 
