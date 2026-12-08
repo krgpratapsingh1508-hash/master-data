@@ -1536,7 +1536,14 @@ hr { border-top: 1px dashed #B8C4D4 !important; }
     letter-spacing: 1.6px !important; border-bottom: 1px dashed rgba(147,197,253,0.35) !important; padding-bottom: 8px !important;
 }
 .db-side-head { display: flex; align-items: center; gap: 11px; padding: 2px 2px 12px 2px; margin-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.12); }
-.db-side-ico { width: 40px; height: 40px; border-radius: 4px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #1D4ED8, #2F6FEB); font-size: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.35); }
+.db-side-ico { width: 48px; height: 48px; border-radius: 5px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #1D4ED8, #2F6FEB); font-size: 22px; box-shadow: 0 2px 8px rgba(0,0,0,0.35); overflow: hidden; }
+.db-side-ico.db-zoomable { background: #FFFFFF; border: 2px solid #2F6FEB; }
+.db-side-ico img { width: 100%; height: 100%; display: block; }
+.db-zoomable, .db-zoomable img { cursor: zoom-in !important; }
+.db-zoomable { transition: transform 0.12s ease, box-shadow 0.12s ease; }
+.db-zoomable:hover { transform: scale(1.04); box-shadow: 0 0 0 3px rgba(47,111,235,0.45); }
+/* logo-zoom helper iframe (height=0) ko jagah na gherne dein */
+[data-testid="stElementContainer"]:has(iframe[height="0"]), .element-container:has(iframe[height="0"]) { height: 0 !important; margin: 0 !important; overflow: hidden; position: absolute; }
 .db-side-user { font-family: var(--db-mono); font-size: 13px; font-weight: 700; color: var(--db-blue-l) !important; }
 .db-side-meta { font-family: var(--db-mono); font-size: 10.5px; color: #8CA0BD !important; letter-spacing: 0.5px; }
 .db-side-stats { display: flex; gap: 8px; margin: 0 0 14px 0; }
@@ -1562,6 +1569,58 @@ hr { border-top: 1px dashed #B8C4D4 !important; }
 </style>
 """
 st.markdown(_DB_SKIN_CSS, unsafe_allow_html=True)
+
+# 🔍 LOGO ZOOM: jahan bhi logo hai (login header, panel header, sidebar, P15 preview) us par
+# touch/click karte hi woh bada ho jata hai; dobara touch/click (ya Esc) par apne normal size me.
+components.html("""
+<script>
+(function () {
+  var P, D;
+  try { P = window.parent; D = P.document; } catch (e) { return; }
+  if (P.__dbLogoZoomInit) return;
+
+  function main() {
+    if (window.__dbLogoZoomInit) return;
+    window.__dbLogoZoomInit = true;
+
+    function closeZoom() {
+      var o = document.getElementById('db-zoom-overlay');
+      if (o) o.remove();
+    }
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeZoom(); });
+
+    document.addEventListener('click', function (e) {
+      // bada logo dikh raha ho to kahin bhi touch -> wapas normal size
+      if (document.getElementById('db-zoom-overlay')) { closeZoom(); e.preventDefault(); e.stopPropagation(); return; }
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var box = t.closest('.db-zoomable');
+      if (!box) return;
+      var img = box.querySelector('img');
+      if (!img || !img.src) return;
+      e.preventDefault(); e.stopPropagation();
+
+      var o = document.createElement('div');
+      o.id = 'db-zoom-overlay';
+      o.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(8,15,30,0.80);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;cursor:zoom-out;';
+      var big = document.createElement('img');
+      big.src = img.src;
+      big.style.cssText = 'max-width:min(82vw,680px);max-height:76vh;object-fit:contain;background:#fff;padding:16px;border:4px solid #2F6FEB;border-radius:10px;box-shadow:0 24px 70px rgba(0,0,0,0.65);';
+      var cap = document.createElement('div');
+      cap.textContent = 'वापस छोटा करने के लिए फिर से touch करें';
+      cap.style.cssText = 'color:#CBD5E1;font:12px Consolas,monospace;letter-spacing:0.5px;';
+      o.appendChild(big); o.appendChild(cap);
+      document.body.appendChild(o);
+    }, true);
+  }
+
+  var s = D.createElement('script');
+  s.textContent = '(' + main.toString() + ')();';
+  D.head.appendChild(s);
+})();
+</script>
+""", height=0)
+
 
 
 def _db_stats():
@@ -1591,7 +1650,7 @@ def _db_console_header(mantra, sys_title, img_base64, logo_w, logo_h, logo_fit,
         f"<span class='db-win-title'>🗄️ MASTER DATABASE &nbsp;—&nbsp; {sys_title}</span>"
         "<span class='db-win-ctl'>▁ ▢ ✕</span></div>"
         "<div class='db-win-body'>"
-        f"<div class='db-logo' style='width:{_lw}px;height:{_lh}px;'>{_logo_inner}</div>"
+        f"<div class='db-logo{' db-zoomable' if img_base64 else ''}' style='width:{_lw}px;height:{_lh}px;'>{_logo_inner}</div>"
         "<div class='db-title'>"
         f"<div class='db-mantra' style='font-size:{mantra_px}px;'>{mantra}</div>"
         f"<div class='db-sys' style='font-size:{title_px}px;'>{sys_title}</div>"
@@ -1619,6 +1678,71 @@ st.markdown(
     "</div>",
     unsafe_allow_html=True,
 )
+
+
+# ==========================================================
+# 📥 P1 FORMAT (TEMPLATE) DOWNLOAD — File Type chunte hi uska khali format (header row) milta hai.
+# Neeche P1_FORMAT_COLUMNS me har file type ke columns apni zarurat ke hisab se badle ja sakte hain.
+# (Jo naya file type P15 se add hoga, uske liye saare standard columns wala format milega.)
+# ==========================================================
+P1_FORMAT_COLUMNS = {
+    "admission file": [
+        "Admission Year", "Admission Session", "Eligibility Name", "Admission Application Number", "Admission Date",
+        "Application Number", "Student Abc Id", "Student Name", "Father Name", "Mother Name", "Date of Birth",
+        "Gender", "Category", "Admission Category", "Degree", "Branch", "Subject Code", "Subject", "Duration",
+        "Mobile Number", "Email ID", "Address", "Minor Subjects", "Vocational Subjects", "MDC Subjects",
+        "PW/Ap/CE Subjects", "Document Submit Status"
+    ],
+    "admission fee file": [
+        "Admission Application Number", "Student Name", "Father Name",
+        "Admssion & Enrollment Fees", "Scholarship Name", "Payment Date"
+    ],
+    "unique id file": [
+        "Admission Application Number", "Student Name", "Father Name", "Unique ID"
+    ],
+    "roll no file": [
+        "Admission Application Number", "Student Name", "Father Name", "Unique ID", "Roll No."
+    ],
+    "enrollment file": [
+        "Admission Application Number", "Student Name", "Father Name", "Roll No.",
+        "Application Enrollment No.", "Enrollment No."
+    ],
+    "promotion file": [
+        "Enrollment No.", "Roll No.", "Student Name", "Father Name", "Current Year", "Promotion Status"
+    ],
+    "result file": [
+        "Enrollment No.", "Roll No.", "Student Name", "Father Name", "CCE Marks Obtained",
+        "CCE Attendance Status", "Marks Obtained", "Result Status", "Exam Remarks"
+    ],
+}
+_P1_FORMAT_SKIP_COLS = ["Target Panel Visibility"]
+
+
+def _p1_format_columns(file_type):
+    key = str(file_type).strip().lower()
+    if key in P1_FORMAT_COLUMNS:
+        return list(P1_FORMAT_COLUMNS[key])
+    return [c for c in DEFAULT_COLUMNS if c not in _P1_FORMAT_SKIP_COLS]
+
+
+def _p1_format_xlsx_bytes(headers):
+    """Sirf header-row wali, sundar formatted .xlsx (Format sheet) bytes."""
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine="openpyxl") as writer:
+        pd.DataFrame(columns=headers).to_excel(writer, index=False, sheet_name="Format")
+        ws = writer.sheets["Format"]
+        try:
+            from openpyxl.styles import Font, PatternFill, Alignment
+            for i, h in enumerate(headers, start=1):
+                cell = ws.cell(row=1, column=i)
+                cell.font = Font(bold=True, color="FFFFFF")
+                cell.fill = PatternFill("solid", fgColor="1B2B45")
+                cell.alignment = Alignment(horizontal="center", vertical="center")
+                ws.column_dimensions[cell.column_letter].width = max(14, len(str(h)) + 4)
+            ws.freeze_panes = "A2"
+        except Exception:
+            pass
+    return buf.getvalue()
 
 # ==========================================================
 # 🛑स्टेप 5: सुरक्षित लॉगिन ऑथेंटिकेशन गेटवे (Bold Mantra & Shadow Border Added)
@@ -1867,10 +1991,19 @@ else:
         st.warning("⚠️ वर्तमान में आपकी भूमिका के लिए कोई भी पैनल एक्टिव नहीं किया गया है।")
     else:
         _sr, _sc = _db_stats()
+        _side_logo_b64 = get_image_base64(logo_file_path)
+        if _side_logo_b64:
+            _side_ico_html = (
+                '<div class="db-side-ico db-zoomable" title="Touch karke bada dekhein">'
+                f'<img src="{_side_logo_b64}" style="object-fit:{logo_fit};">'
+                '</div>'
+            )
+        else:
+            _side_ico_html = '<div class="db-side-ico">🗄️</div>'
         st.sidebar.markdown(
             f"""
             <div class="db-side-head">
-                <div class="db-side-ico">🗄️</div>
+                {_side_ico_html}
                 <div style="line-height:1.3;">
                     <div class="db-side-user">{_html_escape_lib.escape(str(username)).upper()}</div>
                     <div class="db-side-meta">{_html_escape_lib.escape(str(role)).upper()} · {len(active_tabs_names)} TABLE{'S' if len(active_tabs_names) != 1 else ''} ACTIVE</div>
@@ -1937,6 +2070,42 @@ else:
                         options=["-- चुनें --"] + st.session_state.p1_dropdown_schemas["academic_sessions"],
                         key="p1_session_scroll_secure_bulk_main"
                     )
+
+                # 📥 File Type chunte hi uska Format (Template) download ke liye
+                if p1_file_type != "-- चुनें --":
+                    _fmt_headers = []
+                    for _c in _p1_format_columns(p1_file_type):
+                        _h = get_display_name(_c)
+                        if _h not in _fmt_headers:
+                            _fmt_headers.append(_h)
+                    _fmt_slug = re.sub(r"[^a-z0-9]+", "_", str(p1_file_type).lower()).strip("_") or "file"
+                    with st.expander(f"📥 '{p1_file_type}' का Format (Template) डाउनलोड करें", expanded=True):
+                        st.caption(
+                            f"इस फ़ॉर्मैट में डेटा भरकर नीचे अपलोड करें — कॉलम के नाम वही रखें। कुल कॉलम: {len(_fmt_headers)}"
+                        )
+                        st.caption("📋 " + "  |  ".join(_fmt_headers))
+                        _fd1, _fd2 = st.columns(2)
+                        with _fd1:
+                            try:
+                                st.download_button(
+                                    "⬇️ Excel Format (.xlsx) डाउनलोड करें",
+                                    data=_p1_format_xlsx_bytes(_fmt_headers),
+                                    file_name=f"{_fmt_slug}_format.xlsx",
+                                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                    use_container_width=True,
+                                    key=f"p1_fmt_xlsx_{_fmt_slug}"
+                                )
+                            except Exception as _fmt_err:
+                                st.caption(f"Excel format बनाने में समस्या: {_fmt_err}")
+                        with _fd2:
+                            st.download_button(
+                                "⬇️ CSV Format (.csv) डाउनलोड करें",
+                                data=pd.DataFrame(columns=_fmt_headers).to_csv(index=False).encode("utf-8-sig"),
+                                file_name=f"{_fmt_slug}_format.csv",
+                                mime="text/csv",
+                                use_container_width=True,
+                                key=f"p1_fmt_csv_{_fmt_slug}"
+                            )
 
                 if (p1_file_type == "-- चुनें --" or p1_admission_year == "-- चुनें --" or p1_admission_session == "-- चुनें --"):
                     st.info("💡 कृपया फ़ाइल अपलोड विंडो खोलने के लिए ऊपर दिए गए तीनों विकल्पों (File Segment, Year और Session) का चयन करें।")
@@ -6346,7 +6515,7 @@ else:
                 if preview_img_base64:
                     st.markdown(
                         f"""
-                        <div style="width:{logo_width_input}px; height:{logo_height_input}px; display:flex; align-items:center; justify-content:center;
+                        <div class="db-zoomable" style="width:{logo_width_input}px; height:{logo_height_input}px; display:flex; align-items:center; justify-content:center;
                                     overflow:hidden; border-radius:8px; box-shadow:0 4px 10px rgba(0,0,0,0.15); border:1px solid #e2e8f0; background:#fff;">
                             <img src="{preview_img_base64}" style="width:100%; height:100%; object-fit:{logo_fit_input}; display:block;">
                         </div>
