@@ -243,6 +243,19 @@ def build_p15_panel_frame(db, panel_id, columns):
     return out.reset_index(drop=True)
 
 
+# 🗄️ Jis panel/list me abhi data nahi hai, wahan bhi list ke COLUMNS (header) hamesha dikhte rahein.
+# Data aate hi usi jagah rows bhar jayengi.
+def render_empty_panel_columns(columns, message):
+    st.info(message)
+    _cols = ["S. No."]
+    for _c in columns:
+        if _c not in ("S. No.", "S.No.") and _c not in _cols:
+            _cols.append(_c)
+    st.dataframe(pd.DataFrame(columns=_cols), use_container_width=True, hide_index=True)
+
+_EMPTY_MASTER_MSG = "ℹ️ मास्टर डेटाबेस फ़ाइल में अभी कोई डेटा नहीं है — नीचे इस पैनल की लिस्ट के कॉलम दिख रहे हैं। Panel 1 से डेटा आते ही यही लिस्ट भर जाएगी।"
+
+
 # Cache: P15 har click par rerun hota hai, isliye same data ke liye file dobara encrypt nahi hoti
 @st.cache_data(show_spinner=False, max_entries=6)
 def _p15_xlsx_cached(df_item, sheet_name):
@@ -2544,7 +2557,7 @@ else:
             st.header(f"🎓 {get_panel_title('P2')} (Admission Control & Payment Tracker)")
             
             # 🔍 Isolated Firewall Query Filter Rule
-            p2_authorized_db = live_db[live_db["Target Panel Visibility"] == "P2"].copy()
+            p2_authorized_db = live_db.copy()   # 🗄️ data seedha master database file se
 
             # 🆕 2.1 "Save" ke baad (rerun ke baad) result message dikhao
             _p21_move_msg = st.session_state.pop("p21_move_msg", None)
@@ -2552,7 +2565,7 @@ else:
                 st.success(_p21_move_msg)
             
             if p2_authorized_db.empty: 
-                st.warning("⚠️ डेटाबेस वर्तमान में खाली है या इस पैनल के लिए कोई अधिकृत स्वीकृत (Approved) डेटा उपलब्ध नहीं है।")
+                render_empty_panel_columns(P15_ZIP_PANEL_FILES[0][2], _EMPTY_MASTER_MSG)
             else:
                 # ==============================================================
                 # 🗂️ P2 ke andar 2 sub-panel: 2.1 (Document Submit Status) aur 2.2 (purana poora P2)
@@ -3383,10 +3396,10 @@ else:
             st.header(f"🆔 {get_panel_title('P3')} (Student Unique ID Mapping Engine)")
             
             # 🔍 Isolated Firewall Query Filter Rule
-            p3_authorized_db = live_db[live_db["Target Panel Visibility"] == "P3"].copy()
+            p3_authorized_db = live_db.copy()   # 🗄️ data seedha master database file se
             
             if p3_authorized_db.empty: 
-                st.warning("⚠️ इस पैनल के लिए कोई अधिकृत स्वीकृत (Approved) डेटा उपलब्ध नहीं है। कृपया P13 पैनल से डेटा अप्रूव करें।")
+                render_empty_panel_columns(["Unique ID", "Student Name", "Father Name", "Mother Name", "Date of Birth", "Category", "Subject", "Mobile Number", "Remark"], _EMPTY_MASTER_MSG)
             else:
                 # 🟢 सही किया गया कोड (यह बिना किसी एरर के हिंदी और इमोजी को रेंडर करेगा)
                 st.markdown(
@@ -3441,10 +3454,10 @@ else:
             st.header(f"🔢 {get_panel_title('P4')} (University Roll Number Allocation Engine)")
             
             # 🔍 Isolated Firewall Query Filter Rule: Only show records explicitly routed to P4
-            p4_authorized_db = live_db[live_db["Target Panel Visibility"] == "P4"].copy()
+            p4_authorized_db = live_db.copy()   # 🗄️ data seedha master database file se
             
             if p4_authorized_db.empty: 
-                st.warning("⚠️ इस पैनल के लिए कोई अधिकृत स्वीकृत (Approved) डेटा उपलब्ध नहीं है। कृपया P13 पैनल से डेटा अप्रूव करें।")
+                render_empty_panel_columns(["Roll No.", "Student Name", "Father Name", "Mother Name", "Date of Birth", "Category", "Subject", "Mobile Number", "Remark"], _EMPTY_MASTER_MSG)
             else:
                 # 🟢 सही किया गया कोड (यह सुरक्षित सिंगल-लाइन स्ट्रिंग फॉर्मेट में है)
                 st.markdown(
@@ -3508,10 +3521,10 @@ else:
             st.header(f"📑 {get_panel_title('P5')} (University Enrollment Manager)")
             
             # 🔍 Isolated Firewall Query Filter Rule: Only show records explicitly approved for P5
-            p5_authorized_db = live_db[live_db["Target Panel Visibility"] == "P5"].copy()
+            p5_authorized_db = live_db.copy()   # 🗄️ data seedha master database file se
             
             if p5_authorized_db.empty: 
-                st.warning("⚠️ इस पैनल के लिए कोई अधिकृत स्वीकृत (Approved) डेटा उपलब्ध नहीं है। कृपया पहले P13 (Merge Panel) से डेटा को इस पैनल पर असाइन कर अप्रूव करें।")
+                render_empty_panel_columns(["Enrollment Application No.", "Enrollment Id", "Student Name", "Father Name", "Mother Name", "Date of Birth", "Category", "Subject", "Mobile Number", "Remark"], _EMPTY_MASTER_MSG)
             else:
                 # 🟢 सही किया गया कोड
                 st.markdown(
@@ -3579,10 +3592,10 @@ else:
                 live_db["Scholarship Status"] = "Not Applied"
                 
             # 🔍 Isolated Firewall Query Filter Rule: Only fetch records explicitly approved for P6
-            p6_authorized_db = live_db[live_db["Target Panel Visibility"] == "P6"].copy()
+            p6_authorized_db = live_db.copy()   # 🗄️ data seedha master database file se
             
             if p6_authorized_db.empty:
-                st.warning("⚠️ इस पैनल के लिए कोई अधिकृत स्वीकृत (Approved) डेटा उपलब्ध नहीं है। कृपया पहले P13 (Merge Panel) से डेटा को इस पैनल पर असाइन कर अप्रूव करें।")
+                render_empty_panel_columns(["Admission Application Number", "Scholarship Status", "Scholarship Name", "Unique ID", "Roll No.", "Enrollment No.", "Student Name", "Father Name", "Admission Year", "Admission Session", "Eligibility Name", "Admission Date", "Application Enrollment No.", "Mother Name", "Date of Birth", "Category", "Subject", "Duration", "Mobile Number", "Email ID", "Address", "Status", "Current Year", "Payment Date"], _EMPTY_MASTER_MSG)
             else:
                 # 🟢 सही किया गया कोड
                 st.markdown(
@@ -3703,7 +3716,7 @@ else:
             p7_authorized_db = live_db.copy()
 
             if p7_authorized_db.empty: 
-                st.warning("⚠️ इस पैनल के लिए कोई अधिकृत स्वीकृत (Approved) डेटा उपलब्ध नहीं है।")
+                render_empty_panel_columns(["Admission Year", "Admission Session", "Eligibility Name", "Admission Application Number", "Admission Date", "Unique ID", "Roll No.", "Application Enrollment No.", "Enrollment No.", "Student Name", "Father Name", "Mother Name", "Date of Birth", "Category", "Subject", "Branch", "Minor Subjects", "Vocational Subjects", "MDC Subjects", "PW/Ap/CE Subjects", "Duration", "Mobile Number", "Email ID", "Address", "Current Year", "Status", "CCE Marks Obtained", "CCE Attendance Status"], _EMPTY_MASTER_MSG)
             else:
                 # ------------------------------------------------------------------
                 # भाग 1: 22-कॉलम छात्र सूची और लाइव असेसमेंट एंट्री ग्रिड
@@ -4761,7 +4774,7 @@ else:
             p8_authorized_db = live_db.copy()
             
             if p8_authorized_db.empty: 
-                st.warning("⚠️ डेटाबेस वर्तमान में खाली है या कोई स्वीकृत डेटा उपलब्ध नहीं है।")
+                render_empty_panel_columns(["Admission Application Number", "Roll No.", "Enrollment No.", "Student Name", "Father Name", "Status", "Promotion Status", "Admission Year", "Admission Session", "Eligibility Name", "Admission Date", "Unique ID", "Application Enrollment No.", "Mother Name", "Date of Birth", "Category", "Subject", "Duration", "Mobile Number", "Email ID", "Address", "Current Year"], _EMPTY_MASTER_MSG)
             else:
                 # 🟢 Corrected inline-concatenated string mapping fix to bypass compilation parser limits
                 st.markdown(
@@ -4807,7 +4820,7 @@ else:
             p9_authorized_db = live_db.copy()
             
             if p9_authorized_db.empty: 
-                st.warning("⚠️ इस पैनल के लिए कोई अधिकृत स्वीकृत (Approved) डेटा उपलब्ध नहीं है।")
+                render_empty_panel_columns(["Admission Application Number", "Roll No.", "Enrollment No.", "Student Name", "Father Name", "Marks Obtained", "Result Status", "Exam Remarks", "Admission Year", "Admission Session", "Eligibility Name", "Admission Date", "Unique ID", "Application Enrollment No.", "Mother Name", "Date of Birth", "Category", "Subject", "Duration", "Mobile Number", "Email ID", "Address", "Current Year", "Status"], _EMPTY_MASTER_MSG)
             else:
                 # 🟢 Corrected Safe Inline Str Framework Configuration
                 st.markdown(
@@ -4930,7 +4943,7 @@ else:
             p10_authorized_db = live_db.copy()
             
             if p10_authorized_db.empty:
-                st.warning("⚠️ मास्टर डेटाबेस रिक्त है।")
+                render_empty_panel_columns([c for c in st.session_state.get("admin_columns_order", DEFAULT_COLUMNS) if c not in ("S.No.", "S. No.")], _EMPTY_MASTER_MSG)
             else:
                 # 🟢 Corrected safe inline string format to prevent syntax errors
                 st.markdown(
@@ -6483,7 +6496,7 @@ else:
             target_columns = panel_options_list[selected_panel_view]
 
             # 🔍 Isolated Firewall Query Rule: Filter centralized records matching visibility tokens
-            view_filtered_db = live_db[live_db["Target Panel Visibility"] == target_panel_id].copy()
+            view_filtered_db = live_db.copy()   # 🗄️ P14 ab seedha master database file se data dikhata hai
 
             # Normalization translator dictionary to prevent cell mismatches or blank structures
             column_mapping_fixes = {
@@ -6541,7 +6554,7 @@ else:
                     key="p14_download_compiled_report_btn_secure_v15"
                 )
             else:
-                st.warning("🔍 निर्दिष्ट खोज प्रविष्टि या स्वीकृत पैनल विज़िबिलिटी के आधार पर कोई रिकॉर्ड नहीं मिला।")
+                render_empty_panel_columns(final_render_cols, "🔍 इस पैनल/खोज के लिए अभी कोई रिकॉर्ड नहीं मिला — नीचे लिस्ट के कॉलम दिख रहे हैं।")
 
         # ----------------------------------------------------------------------
         # P15: PANEL ADMIN (15 PANELS SUPREME ENGINE & NOTICE BOARD MANAGER)
@@ -7047,7 +7060,7 @@ else:
                 st.markdown(f"**📈 मुख्य लाइव डेटाबेस रिकॉर्ड्स की कुल संख्या:** `{len(ordered_db_display)}`")
 
                 if live_db.empty:
-                    st.warning("💡 वर्तमान में मास्टर डेटाबेस पूरी तरह खाली है। कृपया पहले Panel 1 से नया डेटा लोड करें।")
+                    render_empty_panel_columns(list(ordered_db_display.columns), "💡 वर्तमान में मास्टर डेटाबेस पूरी तरह खाली है। कृपया पहले Panel 1 से नया डेटा लोड करें — नीचे मास्टर लिस्ट के कॉलम दिख रहे हैं।")
                 else:
                     if st.session_state.admin_lock_state:
                         # लॉक मोड: केवल डेटा व्यू करने के लिए (Read-Only) — हेडर और पहली रो के बीच सर्च बॉक्स के साथ
