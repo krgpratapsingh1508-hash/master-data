@@ -210,14 +210,6 @@ def make_zip_multi(named_frames, stamp):
     return zip_buf.getvalue()
 
 
-# 🎓 P2 ke columns (S. No. ke baad) — P2 list, S2.2 aur P15 ZIP teeno me yahi
-P2_COLUMNS = [
-    "Admission Application Number", "Student Abc Id", "Student Name", "Father Name", "Mother Name",
-    "Date of Birth", "Category", "Admission Category", "Subject", "Degree", "Branch", "Minor Subjects",
-    "Vocational Subjects", "MDC Subjects", "PW/Ap/CE Subjects", "Mobile Number", "Email ID", "Address",
-    "Enrollment No.", "Admssion & Enrollment Fees", "Scholarship Name", "Payment Date", "Document Submit Status"
-]
-
 # 📦 P15 ZIP: P2–P5 panel ki file ke columns
 _P15_ZIP_ID_COLS = [
     "Student Name", "Father Name", "Admission Year", "Admission Session", "Eligibility Name",
@@ -225,7 +217,12 @@ _P15_ZIP_ID_COLS = [
     "Subject", "Duration", "Mobile Number", "Email ID", "Address", "Status", "Current Year", "Payment Date"
 ]
 P15_ZIP_PANEL_FILES = [
-    ("2 P2 Admission File", "P2", P2_COLUMNS),
+    ("2 P2 Admission File", "P2", [
+        "Admission Application Number", "Student Abc Id", "Unique ID", "Roll No.", "Student Name", "Father Name",
+        "Mother Name", "Date of Birth", "Category", "Admission Category", "Subject", "Degree", "Branch",
+        "Minor Subjects", "Vocational Subjects", "MDC Subjects", "PW/Ap/CE Subjects", "Mobile Number",
+        "Email ID", "Address", "Enrollment No.", "Admssion & Enrollment Fees", "Scholarship Name",
+        "Payment Date", "Document Submit Status"]),
     ("3 P3 Unique ID File", "P3", ["Admission Application Number", "Unique ID", "Roll No.", "Enrollment No."] + _P15_ZIP_ID_COLS),
     ("4 P4 Roll File", "P4", ["Admission Application Number", "Roll No.", "Unique ID", "Enrollment No."] + _P15_ZIP_ID_COLS),
     ("5 P5 Enrollment File", "P5", ["Admission Application Number", "Enrollment No.", "Roll No.", "Unique ID"] + _P15_ZIP_ID_COLS),
@@ -542,6 +539,160 @@ def classify_ug_pg(eligibility_val):
     if "GRADUATION" in s or "GRADUATE" in s:
         return "Post Graduate"
     return "Other"
+
+# ==========================================================================
+# 📝 REMARK + 🖨️ PRINT HELPER — P3 se P9 tak har panel ki list
+# Remark column list me hamesha rahega (koi bhi likh sakta hai).
+# Print me Remark chahiye ya nahi — uske liye har panel me alag toggle button.
+# ==========================================================================
+def _match_live_rows(live_db, app_no):
+    """Application number se live_db ki matching rows (dono key column try karta hai)."""
+    app_no = str(app_no).strip()
+    if app_no == "" or app_no.lower() in ("nan", "none"):
+        return pd.Index([])
+    for key_col in ("Admission Application Number", "Application Number"):
+        if key_col in live_db.columns:
+            idx = live_db[live_db[key_col].astype(str).str.strip() == app_no].index
+            if not idx.empty:
+                return idx
+    return pd.Index([])
+
+
+def render_panel_remark_list(panel_id, src_df, display_cols, live_db, label_map=None,
+                             edit_cols=None, can_edit=False, sheet_title=""):
+    """Panel ki list: S. No. + display_cols + Remark. Neeche Save, Excel aur Print (Remark toggle ke saath)."""
+    label_map = label_map or {}
+    edit_cols = [c for c in (edit_cols or []) if c in display_cols] if can_edit else []
+
+    work = src_df.loc[:, ~src_df.columns.duplicated()].copy()
+    if "Admission Application Number" not in work.columns:
+        work["Admission Application Number"] = work["Application Number"] if "Application Number" in work.columns else ""
+    for c in display_cols + ["Remark"]:
+        if c not in work.columns:
+            work[c] = ""
+
+    view = work[display_cols + ["Remark"]].copy()
+    view.insert(0, "_app_key", work["Admission Application Number"].values)
+    view = view.fillna("").astype(str).replace({"nan": "", "None": "", "NaT": ""})
+    view.insert(0, "S. No.", range(1, len(view) + 1))
+
+    st.write(f"ग्रिड में प्रदर्शित कुल छात्र रिकॉर्ड संख्या (Records): **{len(view)}**")
+
+    col_order = ["S. No."] + display_cols + ["Remark"]
+    col_cfg = {c: st.column_config.TextColumn(label_map[c]) for c in display_cols if c in label_map}
+    col_cfg["Remark"] = st.column_config.TextColumn("Remark", width="medium", help="यहाँ Remark लिखें, फिर Save दबाएँ")
+    disabled = [c for c in view.columns if c not in (["Remark"] + edit_cols)]
+
+    edited = st.data_editor(
+        view, use_container_width=True, hide_index=True, disabled=disabled,
+        column_order=col_order, column_config=col_cfg, key=f"{panel_id}_remark_list_editor"
+    )
+
+    save_names = [label_map.get(c, c) for c in edit_cols] + ["Remark"]
+    if st.button(f"💾 Save Changes ({', '.join(save_names)})", type="primary",
+                 use_container_width=True, key=f"{panel_id}_remark_save_btn"):
+        try:
+            for c in ["Remark"] + edit_cols:
+                if c not in live_db.columns:
+                    live_db[c] = ""
+            sync_n = 0
+            for _, r in edited.iterrows():
+                for i in _match_live_rows(live_db, r["_app_key"]):
+                    live_db.at[i, "Remark"] = str(r["Remark"]).strip()
+                    for c in edit_cols:
+                        live_db.at[i, c] = str(r[c]).strip()
+                    sync_n += 1
+            save_live_data(live_db)
+            st.success(f"🎉 सफलता! कुल {sync_n} छात्र रिकॉर्ड्स मुख्य डेटाबेस में सुरक्षित हो गए हैं।")
+            st.rerun()
+        except Exception as e:
+            st.error(f"सेव करने में समस्या आई: {e}")
+
+    if edited.empty:
+        return
+
+    # ---------------- 🖨️ Print / Excel ----------------
+    st.markdown("##### 🖨️ Print / Excel")
+    pc1, pc2, pc3 = st.columns(3)
+    with pc1:
+        remark_in_print = st.toggle("📝 Remark कॉलम प्रिंट में चाहिए?", value=True, key=f"{panel_id}_remark_in_print")
+    with pc2:
+        orient = st.selectbox("📄 Page Orientation:", ["Portrait (खड़ा)", "Landscape (आड़ा)"], key=f"{panel_id}_print_orient")
+    with pc3:
+        font_px = st.number_input("🔠 Print Font Size (px):", min_value=6, max_value=24, value=11, step=1, key=f"{panel_id}_print_font_px")
+    title_line = st.text_input("📌 प्रिंट शीर्षक (Print Title):", value=sheet_title, key=f"{panel_id}_print_title")
+
+    print_cols = [c for c in col_order if remark_in_print or c != "Remark"]
+    print_df = edited[print_cols].rename(columns=label_map)
+
+    try:
+        st.download_button(
+            label="📥 Download Excel File (.xlsx)",
+            data=dataframe_to_excel_bytes(print_df, (title_line or panel_id)[:31]),
+            file_name=f"{panel_id}_list_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            use_container_width=True, key=f"{panel_id}_excel_dl_btn"
+        )
+    except Exception as xl_err:
+        st.error(f"Excel फ़ाइल बनाने में समस्या आई: {xl_err}")
+
+    esc = _html_escape_lib.escape
+    college = st.session_state.get("p2_custom_head_line_1_final_fixed",
+                                   "GOVT. KAMLARAJA GIRLS POST-GRADUATE AUTONOMOUS COLLEGE, GWALIOR (M.P.)")
+    cell = "border:1px solid #111; padding:3px 5px; line-height:1.25; vertical-align:top;"
+    th_html = "".join(
+        f"<th style='{cell} background:#f2f2f2; text-align:center;" + (" min-width:160px;" if c == "Remark" else "") + f"'>{esc(str(c))}</th>"
+        for c in print_df.columns
+    )
+    rows_html = ""
+    for _, r in print_df.iterrows():
+        rows_html += "<tr>"
+        for c in print_df.columns:
+            v = str(r[c]).replace("\n", " ")
+            align = "center" if (c == "S. No." or v.replace(".", "", 1).isdigit()) else "left"
+            rows_html += f"<td style='{cell} text-align:{align};'>{esc(v)}</td>"
+        rows_html += "</tr>"
+
+    orientation_css = "portrait" if "Portrait" in orient else "landscape"
+    full_html = f"""<html><head><meta charset="utf-8"><style>
+        @page {{ size: A4 {orientation_css}; margin: 8mm 8mm 14mm 8mm; }}
+        body {{ font-family: Arial, sans-serif; margin: 0; color: #000; }}
+        .custom-print-header {{ border: 2px solid #0F2A4A; background: #EEF2F8; padding: 12px; margin-bottom: 12px; border-radius: 6px; text-align: center; }}
+        {build_print_header_css()}
+        table {{ width: 100%; border-collapse: collapse; font-size: {int(font_px)}px; }}
+        thead {{ display: table-header-group; }}
+        tr {{ page-break-inside: avoid; }}
+    </style></head><body>
+        <div class="custom-print-header">
+            <div class="h-line-1">{esc(college)}</div>
+            {f'<div class="h-line-2">{esc(title_line)}</div>' if title_line.strip() else ''}
+        </div>
+        <table><thead><tr>{th_html}</tr></thead><tbody>{rows_html}</tbody></table>
+    </body></html>"""
+    js_html = json.dumps(full_html).replace("</", "<\\/")
+
+    components.html(
+        f"""<html><body>
+        <script>
+        function printPanelList() {{
+            var iframe = window.parent.document.createElement('iframe');
+            iframe.style.position = 'fixed'; iframe.style.right = '0'; iframe.style.bottom = '0';
+            iframe.style.width = '0'; iframe.style.height = '0'; iframe.style.border = '0';
+            window.parent.document.body.appendChild(iframe);
+            var doc = iframe.contentWindow.document;
+            doc.open(); doc.write({js_html}); doc.close();
+            iframe.contentWindow.focus(); iframe.contentWindow.print();
+            setTimeout(function() {{ window.parent.document.body.removeChild(iframe); }}, 1000);
+        }}
+        </script>
+        <button onclick="printPanelList()" style="width:100%; background:#0F2A4A; color:white; padding:14px;
+            border:none; border-radius:6px; font-weight:bold; cursor:pointer; font-size:16px; font-family:sans-serif;">
+            🖨️ Print {esc(panel_id)} List {'(Remark के साथ)' if remark_in_print else '(बिना Remark)'}
+        </button>
+        </body></html>""",
+        height=70
+    )
+
 
 def load_pre_login_config():
     return _load_pre_login_config_cached()
@@ -2115,20 +2266,10 @@ else:
             """,
             unsafe_allow_html=True
         )
-        # ↳ P2 ke sub-panel sidebar me P2 ke theek neeche
-        _nav_options = []
-        for _tab in active_tabs_names:
-            _nav_options.append(_tab)
-            if _tab.startswith("P2 : "):
-                _nav_options += ["↳ S2.1 : Document Submit Status", "↳ S2.2 : Admission & Payment Tracker"]
-        selected_tab_ui = st.sidebar.radio("OBJECT EXPLORER", options=_nav_options)
+        selected_tab_ui = st.sidebar.radio("OBJECT EXPLORER", options=active_tabs_names)
         
         # 🎯 यहाँ फिक्स किया गया है (अंतिम भाग [0] को जोड़कर इसे दोबारा स्ट्रिंग बनाया गया है)
         current_panel_id = selected_tab_ui.split(" : ")[0]
-        p2_sub_view = ""   # "" = P2 ki list, "S2.1" / "S2.2" = sub-panel
-        if current_panel_id.startswith("↳ "):
-            p2_sub_view = current_panel_id[2:]
-            current_panel_id = "P2"
 
         # 🗄️ Breadcrumb ribbon: server › schema › table (panel) + live counts
         _br, _bc = _db_stats()
@@ -2416,24 +2557,14 @@ else:
                 # ==============================================================
                 # 🗂️ P2 ke andar 2 sub-panel: 2.1 (Document Submit Status) aur 2.2 (purana poora P2)
                 # ==============================================================
-                # Sub-panel ab sidebar se chunte hain
-                if not p2_sub_view:
-                    p2_list_df = build_p15_panel_frame(live_db, "P2", P2_COLUMNS)
-                    st.write(f"कुल छात्र रिकॉर्ड: **{len(p2_list_df)}**")
-                    st.dataframe(p2_list_df, use_container_width=True, hide_index=True)
-                    st.download_button(
-                        "📥 P2 Admission List Excel (.xlsx)",
-                        data=dataframe_to_excel_bytes(p2_list_df, "P2 Admission"),
-                        file_name="p2_admission_list.xlsx",
-                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        use_container_width=True,
-                        key="p2_main_list_download_btn"
-                    )
+                # ⚡ st.tabs me dono tab ka code har baar chalta hai (2.2 ka bhi, jo bhaari hai) — isliye radio: sirf chuna hua sub-panel chalta hai
+                _P2_SUBS = ["📄 S2.1 Document Submit Status", "🎓 S2.2 Admission Control & Payment Tracker"]
+                _p2_sub = st.radio("P2 sub-panel:", _P2_SUBS, horizontal=True, key="p2_sub_panel_choice", label_visibility="collapsed")
 
                 # ==============================================================
                 # 📄 2.1 — P2 ki list + "Document Submit Status" column + har row ke left me Submit / Not Submit Document button
                 # ==============================================================
-                if p2_sub_view == "S2.1":
+                if _p2_sub == _P2_SUBS[0]:
                     st.subheader("📄 S2.1 Document Submit Status")
                     st.caption("हर छात्र के बाईं ओर ✅ Submit / ❌ Not Submit Document बटन दबाएँ — स्थिति सीधे मुख्य डेटाबेस में सेव हो जाएगी।")
 
@@ -2635,7 +2766,7 @@ else:
                 # ==============================================================
                 # 🎓 2.2 — P2 me jo kuch pehle se tha, wo sab bilkul waisa hi (sirf ek level andar)
                 # ==============================================================
-                if p2_sub_view == "S2.2":
+                if _p2_sub == _P2_SUBS[1]:
                     st.subheader("🎓 S2.2 Admission Control & Payment Tracker")
                     # 🟢 Fix: "Student Abc Id" ko galti se "Student Abc ld" (typo) mein rename kar diya jaata tha,
                     # jisse yeh column aage 'Student Abc Id' naam se dhoondhne par nahi milta tha aur khaali dikhta tha.
@@ -2858,7 +2989,30 @@ else:
                     # (जैसे "Date Of Birth" vs असली कॉलम "Date of Birth", "Email" vs "Email ID",
                     # "Enrollment No" vs "Enrollment No.") — इसी वजह से DOB, Email और Enrollment No
                     # हमेशा खाली दिखते थे। अब नाम बिल्कुल सही स्कीमा फॉर्मेट में फिक्स किए गए हैं।
-                    all_possible_p2_cols = list(P2_COLUMNS)
+                    all_possible_p2_cols = [
+                        "Application Number", "Student Abc Id", "Unique ID", "Roll No.", "Student Name", "Father Name", "Mother Name",
+                        "Date of Birth", "Category", "Admission Category", "Subject", "Degree", "Branch",
+                        "Minor Subjects", "Vocational Subjects", "MDC Subjects", "PW/Ap/CE Subjects",
+                        "Mobile Number", "Email ID", "Address", "Enrollment No.", "Admssion & Enrollment Fees",
+                        "Scholarship Name", "Payment Date", "Document Submit Status", "Remark"
+                    ]
+                    # 🆕 2.1 me mark hua "Document Submit Status" ab 2.2 me bhi ek column ke roop me dikhta hai.
+                    # Purane session me multiselect ki saved list me ye column nahi hota, isliye ek baar automatically jod dete hain.
+                    _ms_key = "p2_columns_multiselect_dropdown_v20"
+                    if not st.session_state.get("_p2_docstatus_col_added"):
+                        if _ms_key in st.session_state and "Document Submit Status" not in st.session_state[_ms_key]:
+                            st.session_state[_ms_key] = list(st.session_state[_ms_key]) + ["Document Submit Status"]
+                        st.session_state["_p2_docstatus_col_added"] = True
+                    # 🆕 Unique ID aur Roll No. bhi ab fee ki tarah P2 me merge hokar aate hain —
+                    # purane session ki saved column-list me ye dono nahi hote, isliye ek baar automatically jod dete hain.
+                    if not st.session_state.get("_p2_uid_roll_cols_added"):
+                        if _ms_key in st.session_state:
+                            _cur_sel = list(st.session_state[_ms_key])
+                            for _nc in ["Unique ID", "Roll No."]:
+                                if _nc not in _cur_sel:
+                                    _cur_sel.append(_nc)
+                            st.session_state[_ms_key] = _cur_sel
+                        st.session_state["_p2_uid_roll_cols_added"] = True
 
                     if st.session_state.p2_show_columns_section:
                         # ड्रॉपडाउन लिस्ट जो स्क्रीन और प्रिंट दोनों को कंट्रोल करेगी
@@ -2866,7 +3020,7 @@ else:
                             "रिपोर्ट में देखने के लिए आवश्यक कॉलम्स चुनें:",
                             options=all_possible_p2_cols,
                             default=all_possible_p2_cols, # डिफ़ॉल्ट रूप से सभी सेलेक्ट रहेंगे
-                            key="p2_columns_multiselect_dropdown_v21"
+                            key="p2_columns_multiselect_dropdown_v20"
                         )
 
                         # 🖨️ नया फ़ीचर: प्रिंट ओरिएंटेशन चुनने का विकल्प (Portrait / Landscape)
@@ -2879,7 +3033,7 @@ else:
                     else:
                         st.caption("🙈 यह सेक्शन फ़िलहाल छुपा हुआ है। (Unhide करने पर पिछली सेटिंग बनी रहेगी)")
 
-                    chosen_render_cols = st.session_state.get("p2_columns_multiselect_dropdown_v21", all_possible_p2_cols)
+                    chosen_render_cols = st.session_state.get("p2_columns_multiselect_dropdown_v20", all_possible_p2_cols)
                     print_orientation = st.session_state.get(
                         "p2_print_orientation_selector",
                         "Landscape (आड़ा पेज - अधिक कॉलम्स के लिए उत्तम)"
@@ -3095,8 +3249,12 @@ else:
                     # ==================================================================
                     # 🖨️ Clean Variable-Based Iframe Print Engine (Dynamic Layout Fix)
                     # ==================================================================
+                    # 📝 Remark प्रिंट में चाहिए या नहीं — toggle button
+                    p2_remark_in_print = True
+                    if remark_display_label in final_p2_render.columns:
+                        p2_remark_in_print = st.toggle("📝 Remark कॉलम प्रिंट में चाहिए?", value=True, key="P2_remark_in_print")
                     if not final_p2_render.empty:
-                        columns_list = list(final_p2_render.columns)
+                        columns_list = [c for c in final_p2_render.columns if p2_remark_in_print or c != remark_display_label]
                         records_list = final_p2_render.to_dict(orient="records")
                     
                         # 📐 Remark कॉलम के लिए तय की गई चौड़ाई यहाँ प्रिंट टेबल पर लागू होती है
@@ -3265,51 +3423,16 @@ else:
                     if col not in unique_filter_df.columns:
                         unique_filter_df[col] = ""
                 
-                render_df = unique_filter_df[unique_fixed_cols].copy()
-                render_df.insert(0, "S. No.", range(1, len(render_df) + 1))
-                
-                st.write(f"ग्रिड में प्रदर्शित कुल छात्र रिकॉर्ड संख्या (Matching Records): **{len(render_df)}**")
-                
-                # Access guard based on account role privileges
+                # 🆕 P3 list ke columns (S. No. apne aap) + Remark
+                p3_display_cols = ["Unique ID", "Student Name", "Father Name", "Mother Name",
+                                   "Date of Birth", "Category", "Subject", "Mobile Number"]
                 if role == "full_admin":
-                    disabled_cols = [c for c in render_df.columns if c != "Unique ID"]
-                    st.info("🔓 **एडमिन कंट्रोल मोड:** आपके पास छात्रों की Unique ID एडिट और सिंक करने का पूर्ण अधिकार है।")
+                    st.info("🔓 **एडमिन कंट्रोल मोड:** आप Unique ID और Remark एडिट और सिंक कर सकते हैं।")
                 else:
-                    disabled_cols = [c for c in render_df.columns]
-                    st.warning("🔒 **रीड-ओनली मोड:** सुरक्षा कारणों से आपके पास इस लिस्ट में Unique ID बदलने का अधिकार नहीं है।")
-                
-                # Live dynamic table editor workspace sheet
-                edited_unique_df = st.data_editor(
-                    render_df, 
-                    use_container_width=True, 
-                    disabled=disabled_cols, 
-                    key="unique_live_editor_grid_p3_secure_engine", 
-                    hide_index=True
-                )
-                
-                # Synchronization loop to commit adjustments to central master dataset
-                if role == "full_admin":
-                    if st.button("Save & Sync Unique IDs", type="primary", use_container_width=True, key="p3_save_btn_secure"):
-                        try:
-                            clean_edited = edited_unique_df.drop(columns=["S. No."], errors="ignore")
-                            sync_counter = 0
-                            
-                            for _, row_edit in clean_edited.iterrows():
-                                target_app_no = str(row_edit["Admission Application Number"]).strip()
-                                unique_val = str(row_edit["Unique ID"]).strip()
-                                
-                                idx_matches = live_db[live_db["Admission Application Number"].astype(str).str.strip() == target_app_no].index
-                                
-                                if not idx_matches.empty:
-                                    for match_idx in idx_matches:
-                                        live_db.at[match_idx, "Unique ID"] = unique_val
-                                        sync_counter += 1
-                            
-                            save_live_data(live_db)
-                            st.success(f"🎉 सफलता! कुल {sync_counter} छात्र रिकॉर्ड्स की Unique ID मुख्य डेटाबेस (Live CSV) में सुरक्षित सिंक हो गई है।")
-                            st.rerun()
-                        except Exception as e:
-                            st.error(f"डेटाबेस सिंक्रोनाइज़ेशन चक्र में तकनीकी समस्या आई: {e}")
+                    st.warning("🔒 **रीड-ओनली मोड:** Unique ID नहीं बदल सकते, केवल Remark लिख सकते हैं।")
+                render_panel_remark_list("P3", unique_filter_df, p3_display_cols, live_db,
+                                         edit_cols=["Unique ID"], can_edit=(role == "full_admin"),
+                                         sheet_title="UNIQUE ID LIST")
 
         # ----------------------------------------------------------------------
         # P4: PANEL ROLL NO MODULE (University Roll Number Allocation Engine)
@@ -3367,51 +3490,16 @@ else:
                     if col not in roll_filter_df.columns:
                         roll_filter_df[col] = ""
                 
-                render_df = roll_filter_df[roll_fixed_cols].copy()
-                render_df.insert(0, "S. No.", range(1, len(render_df) + 1))
-                
-                st.write(f"ग्रिड में प्रदर्शित कुल मैचिंग छात्र रिकॉर्ड संख्या (Active Matrix Records): **{len(render_df)}**")
-                
-                # Access guard constraints setup depending on session user role attributes
+                # 🆕 P4 list ke columns (S. No. apne aap) + Remark
+                p4_display_cols = ["Roll No.", "Student Name", "Father Name", "Mother Name",
+                                   "Date of Birth", "Category", "Subject", "Mobile Number"]
                 if role == "full_admin":
-                    disabled_cols = [c for c in render_df.columns if c != "Roll No."]
-                    st.info("🔓 **एडमिन कंट्रोल मोड:** आपके पास विश्वविद्यालय रोल नंबर एडिट और सिंक करने का पूर्ण अधिकार है।")
+                    st.info("🔓 **एडमिन कंट्रोल मोड:** आप Roll No. और Remark एडिट और सिंक कर सकते हैं।")
                 else:
-                    disabled_cols = [c for c in render_df.columns]
-                    st.warning("🔒 **रीड-ओनली मोड:** सुरक्षा कारणों से आपके पास इस लिस्ट में Roll No. बदलने का अधिकार नहीं है।")
-                
-                # Live dynamic spreadsheet data editor canvas interface
-                edited_roll_df = st.data_editor(
-                    render_df, 
-                    use_container_width=True, 
-                    disabled=disabled_cols, 
-                    key="roll_live_editor_grid_p4_secure_engine", 
-                    hide_index=True
-                )
-                
-                # Synchronization engine to sync and save custom adjustments securely to main live database
-                if role == "full_admin":
-                    if st.button("Save & Sync Roll Numbers", type="primary", use_container_width=True, key="p4_save_btn_secure"):
-                        try:
-                            clean_edited = edited_roll_df.drop(columns=["S. No."], errors="ignore")
-                            roll_sync_counter = 0
-                            
-                            for _, row_edit in clean_edited.iterrows():
-                                target_app_num = str(row_edit["Admission Application Number"]).strip()
-                                roll_number_val = str(row_edit["Roll No."]).strip()
-                                
-                                idx_matches = live_db[live_db["Application Number"].astype(str).str.strip() == target_app_num].index
-                                
-                                if not idx_matches.empty:
-                                    for match_idx in idx_matches:
-                                        live_db.at[match_idx, "Roll No."] = roll_number_val
-                                        roll_sync_counter += 1
-                            
-                            save_live_data(live_db)
-                            st.success(f"🎉 सफलता! कुल {roll_sync_counter} छात्र रिकॉर्ड्स की Roll No. मुख्य डेटाबेस (Live CSV) में सफलतापूर्वक सिंक हो गई है।")
-                            st.rerun()
-                        except Exception as e:
-                            st.error(f"डेटाबेस सिंक्रोनाइज़ेशन चक्र में तकनीकी समस्या आई: {e}")
+                    st.warning("🔒 **रीड-ओनली मोड:** Roll No. नहीं बदल सकते, केवल Remark लिख सकते हैं।")
+                render_panel_remark_list("P4", roll_filter_df, p4_display_cols, live_db,
+                                         edit_cols=["Roll No."], can_edit=(role == "full_admin"),
+                                         sheet_title="ROLL NUMBER LIST")
 
         # ----------------------------------------------------------------------
         # P5: PANEL ENROLLMENT MODULE (University Enrollment Manager)
@@ -3465,61 +3553,20 @@ else:
                     if col not in filtered_enrollment.columns:
                         filtered_enrollment[col] = ""
                         
-                render_df = filtered_enrollment[enrollment_fixed_cols].copy()
-                render_df.insert(0, "S. No.", range(1, len(render_df) + 1))
-                
-                st.write(f"ग्रिड में प्रदर्शित कुल छात्र रिकॉर्ड संख्या (Active Enrollment Records): **{len(render_df)}**")
-                
-                # 🔐 Access Restriction Interface (Security Gateway)
+                # 🆕 P5 list ke columns (S. No. apne aap) + Remark
+                p5_display_cols = ["Application Enrollment No.", "Enrollment No.", "Student Name", "Father Name",
+                                   "Mother Name", "Date of Birth", "Category", "Subject", "Mobile Number"]
+                p5_label_map = {"Application Enrollment No.": "Enrollment Application No.",
+                                "Enrollment No.": "Enrollment Id"}
                 if role == "full_admin":
-                    # Admins have interactive editing permissions isolated to the Enrollment No field
-                    disabled_cols = [c for c in render_df.columns if c != "Enrollment No."]
-                    st.info("🔓 **एडमिन कंट्रोल मोड:** आपके पास विश्वविद्यालय नामांकन संख्या (Enrollment No) एडिट और सिंक करने का पूर्ण अधिकार है।")
+                    st.info("🔓 **एडमिन कंट्रोल मोड:** आप Enrollment Application No., Enrollment Id और Remark एडिट और सिंक कर सकते हैं।")
                 else:
-                    # Regular operators receive a comprehensive read-only view of the dataset layout
-                    disabled_cols = [c for c in render_df.columns]
-                    st.warning("🔒 **रीड-ओनली मोड:** सुरक्षा कारणों से आपके पास इस लिस्ट में नामांकन संख्या बदलने का अधिकार नहीं है।")
-                
-                # Render interactive workspace spreadsheet data editor
-                edited_enrollment_df = st.data_editor(
-                    render_df, 
-                    use_container_width=True, 
-                    disabled=disabled_cols, 
-                    column_config={
-                        "Enrollment No.": st.column_config.TextColumn(
-                            "University Enrollment No", 
-                            help="विश्वविद्यालय द्वारा आवंटित स्थायी नामांकन संख्या दर्ज करें"
-                        )
-                    },
-                    key="enrollment_live_editor_grid_p5_secure_engine", 
-                    hide_index=True
-                )
-                
-                # Commit updates engine to synchronize state with core spreadsheet CSV files
-                if role == "full_admin":
-                    if st.button("Save & Sync Enrollment Numbers", type="primary", use_container_width=True, key="p5_save_btn_secure_tracker"):
-                        try:
-                            clean_edited = edited_enrollment_df.drop(columns=["S. No."], errors="ignore")
-                            enroll_sync_counter = 0
-                            
-                            for _, row_edit in clean_edited.iterrows():
-                                app_num = str(row_edit["Admission Application Number"]).strip()
-                                
-                                # Locating exact records via Application Number references
-                                idx_matches = live_db[live_db["Application Number"].astype(str).str.strip() == app_num].index
-                                
-                                if not idx_matches.empty:
-                                    for match_idx in idx_matches:
-                                        live_db.at[match_idx, "Enrollment No."] = str(row_edit["Enrollment No."]).strip()
-                                        enroll_sync_counter += 1
-                            
-                            # Commit modifications to storage file permanently
-                            save_live_data(live_db)
-                            st.success(f"🎉 सफलता! कुल {enroll_sync_counter} छात्र रिकॉर्ड्स का विश्वविद्यालय नामांकन नंबर मुख्य डेटाबेस (Live CSV) में सिंक और अपडेट हो गया है!")
-                            st.rerun()
-                            
-                        except Exception as e:
-                            st.error(f"डेटा सिंक्रोनाइज़ेशन चक्र में तकनीकी समस्या आई: {e}")
+                    st.warning("🔒 **रीड-ओनली मोड:** नामांकन संख्या नहीं बदल सकते, केवल Remark लिख सकते हैं।")
+                render_panel_remark_list("P5", filtered_enrollment, p5_display_cols, live_db,
+                                         label_map=p5_label_map,
+                                         edit_cols=["Application Enrollment No.", "Enrollment No."],
+                                         can_edit=(role == "full_admin"),
+                                         sheet_title="ENROLLMENT LIST")
 
         # ----------------------------------------------------------------------
         # P6: PANEL SCHOLARSHIP MODULE (Portal & Scholarship Tracker)
@@ -3632,6 +3679,15 @@ else:
                             st.rerun()
                         except Exception as e:
                             st.error(f"डेटा सिंक्रोनाइज़ेशन चक्र में तकनीकी समस्या आई: {e}")
+
+
+                # 📝 Remark & 🖨️ Print List
+                st.markdown("---")
+                st.subheader("📝 Remark & 🖨️ Print List")
+                render_panel_remark_list("P6", filtered_scholarship,
+                                         ["Roll No.", "Student Name", "Father Name", "Category", "Subject",
+                                          "Scholarship Status", "Scholarship Name"],
+                                         live_db, sheet_title="SCHOLARSHIP LIST")
 
         # ----------------------------------------------------------------------
         # P7: PANEL CCE DESK (Strict 22-Cols Selection, Map & Custom Foil System)
@@ -3765,6 +3821,14 @@ else:
                         except Exception as e:
                             st.error(f"डेटाबेस सिंक चक्र में तकनीकी समस्या: {e}")
                 st.markdown('</div>', unsafe_allow_html=True)
+
+                # 📝 Remark & 🖨️ Print List
+                st.markdown("---")
+                st.subheader("📝 Remark & 🖨️ Print List")
+                render_panel_remark_list("P7", filtered_cce,
+                                         ["Roll No.", "Enrollment No.", "Student Name", "Father Name", "Subject",
+                                          "CCE Marks Obtained", "CCE Attendance Status"],
+                                         live_db, sheet_title="CCE LIST")
 
                 # ----------------------------------------------------------------------
                 # भाग 2: ब्लैंक फ़ॉयल जनरेटर (P7 लिस्ट से सिंक और डायनेमिक फ़िल्टर)
@@ -4723,6 +4787,13 @@ else:
                     "Mobile Number", "Email ID", "Address", "Current Year"
                 ]
 
+
+                # 📝 Promotion List + Remark & 🖨️ Print
+                render_panel_remark_list("P8", filtered_promo,
+                                         ["Roll No.", "Enrollment No.", "Student Name", "Father Name",
+                                          "Current Year", "Status", "Promotion Status"],
+                                         live_db, sheet_title="PROMOTION LIST")
+
         # ----------------------------------------------------------------------
         # P9: PANEL RESULT MODULE (Examination Register Ledger Desk)
         # ----------------------------------------------------------------------
@@ -4840,6 +4911,15 @@ else:
                             st.rerun()
                         except Exception as e:
                             st.error(f"डेटाबेस सिंक्रोनाइज़ेशन चक्र में तकनीकी समस्या आई: {e}")
+
+
+                # 📝 Remark & 🖨️ Print List
+                st.markdown("---")
+                st.subheader("📝 Remark & 🖨️ Print List")
+                render_panel_remark_list("P9", filtered_res,
+                                         ["Roll No.", "Enrollment No.", "Student Name", "Father Name", "Subject",
+                                          "Marks Obtained", "Result Status", "Exam Remarks"],
+                                         live_db, sheet_title="RESULT LIST")
 
         # ----------------------------------------------------------------------
         # P10: PANEL REGISTER MODULE (University TR / Ledger Archiver Desk)
