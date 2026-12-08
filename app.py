@@ -350,6 +350,26 @@ DYNAMIC_LISTS_FILE = "p1_dynamic_lists_schema.json"
 # 🟢 ADD THIS MISSING LINE HERE:
 NOTICE_FILE = "notice_board_schema.json" 
 
+# 🔐 P15 Excel Download Password Gate: ek baar sahi password dalne ke baad ye flag file me hamesha ke liye
+# save ho jata hai, uske baad password dobara nahi manga jayega.
+P15_DOWNLOAD_UNLOCK_FILE = "p15_download_unlock.json"
+P15_DOWNLOAD_PASSWORD = "15081999"
+
+
+def p15_download_is_unlocked():
+    try:
+        if os.path.exists(P15_DOWNLOAD_UNLOCK_FILE):
+            with open(P15_DOWNLOAD_UNLOCK_FILE, "r", encoding="utf-8") as _f:
+                return bool(json.load(_f).get("unlocked", False))
+    except Exception:
+        pass
+    return False
+
+
+def p15_download_set_unlocked():
+    with open(P15_DOWNLOAD_UNLOCK_FILE, "w", encoding="utf-8") as _f:
+        json.dump({"unlocked": True}, _f)
+
 # 🟢 P12 SYLLABUS MANAGER: subject-wise syllabus (file ya link) yahin store hoga
 SYLLABUS_FILE = "subject_syllabus_schema.json"
 SYLLABUS_UPLOAD_DIR = "syllabus_uploads"
@@ -6899,21 +6919,38 @@ else:
                 # ==================================================================
                 if not ordered_db_display.empty:
                     try:
-                        p15_excel_bytes = dataframe_to_excel_bytes(ordered_db_display, "Master Database")
-                        p15_inner_filename = f"master_database_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.xlsx"
-                        # 🔒 Password-protected .zip (asli, tested AES encryption) — andar wahi .xlsx file hai
-                        p15_zip_bytes = make_password_protected_zip(p15_excel_bytes, p15_inner_filename, "15081999")
-                        st.download_button(
-                            label=f"📥 Download Excel File (.zip, password-protected) — कुल {len(ordered_db_display)} रिकॉर्ड्स 🔒",
-                            data=p15_zip_bytes,
-                            file_name=f"master_database_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.zip",
-                            mime="application/zip",
-                            use_container_width=True,
-                            key="p15_master_db_download_excel_btn"
-                        )
-                        st.caption("🔒 यह ZIP पासवर्ड-प्रोटेक्टेड है — extract करते समय सही पासवर्ड डालना ज़रूरी होगा, तभी अंदर की Excel फ़ाइल खुलेगी।")
+                        if p15_download_is_unlocked():
+                            # ✅ Password ek baar dala ja chuka hai — ab seedha Excel download
+                            p15_excel_bytes = dataframe_to_excel_bytes(ordered_db_display, "Master Database")
+                            st.download_button(
+                                label=f"📥 Download Excel File (.xlsx) — कुल {len(ordered_db_display)} रिकॉर्ड्स",
+                                data=p15_excel_bytes,
+                                file_name=f"master_database_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.xlsx",
+                                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                use_container_width=True,
+                                key="p15_master_db_download_excel_btn"
+                            )
+                        else:
+                            # 🔒 Pehli baar: password dalna zaroori
+                            st.markdown("🔒 **Excel Download Locked** — पहली बार डाउनलोड के लिए पासवर्ड डालें। सही पासवर्ड डालने के बाद यह लॉक हमेशा के लिए हट जाएगा।")
+                            pw_c1, pw_c2 = st.columns([3, 1])
+                            with pw_c1:
+                                p15_dl_pw_input = st.text_input(
+                                    "Password", type="password", label_visibility="collapsed",
+                                    placeholder="Excel Download Password", key="p15_dl_password_input"
+                                )
+                            with pw_c2:
+                                p15_dl_unlock_btn = st.button("🔓 Unlock", use_container_width=True, key="p15_dl_unlock_btn")
+                            if p15_dl_unlock_btn:
+                                import hmac as _hmac_p15
+                                if _hmac_p15.compare_digest(str(p15_dl_pw_input), P15_DOWNLOAD_PASSWORD):
+                                    p15_download_set_unlocked()
+                                    st.success("✅ पासवर्ड सही है! अब Excel डाउनलोड हमेशा के लिए अनलॉक हो गया।")
+                                    st.rerun()
+                                else:
+                                    st.error("❌ गलत पासवर्ड। कृपया दोबारा कोशिश करें।")
                     except Exception as p15_xl_err:
-                        st.error(f"Excel फ़ाइल बनाने में समस्या आई: {p15_xl_err} (requirements.txt में `openpyxl` और `pyzipper` जोड़ें)")
+                        st.error(f"Excel फ़ाइल बनाने में समस्या आई: {p15_xl_err} (requirements.txt में `openpyxl` जोड़ें)")
 
                 if live_db.empty:
                     st.warning("💡 वर्तमान में मास्टर डेटाबेस पूरी तरह खाली है। कृपया पहले Panel 1 से नया डेटा लोड करें।")
