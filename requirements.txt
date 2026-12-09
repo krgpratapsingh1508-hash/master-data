@@ -7,3 +7,4 @@ openpyxl
 deep-translator
 pyzipper
 msoffcrypto-tool>=5.0
+xlsxwriter
