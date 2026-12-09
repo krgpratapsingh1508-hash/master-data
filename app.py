@@ -6163,16 +6163,27 @@ else:
                                     "P7 : CCE panel",
                                     "P8 : Promotion panel",
                                     "P9 : Result panel",
-                                    "P10 : Register panel"
+                                    "P10 : Register panel",
+                                    "P15 : Master Database"
                                 ],
                                 key="p13_direct_panel_routing_dropdown_v15"
                             )
                             parsed_direct_panel_id = direct_routing_panel.split(" : ")[0].strip()
-                            
+
+                        # 🆕 P15 : Master Database — yeh file poore live Master Database ko replace karegi (P15 overwrite uploader jaisa)
+                        is_p15_master_target = (parsed_direct_panel_id == "P15")
+                        confirm_p15_master_overwrite = True
+                        if is_p15_master_target:
+                            st.warning("⚠️ **P15 : Master Database** चुना गया है — अप्रूव करने पर वर्तमान का पूरा लाइव मास्टर डेटाबेस (`shared_student_database.csv`) मिट जाएगा और इस फ़ाइल का डेटा नया मास्टर बन जाएगा। हर रिकॉर्ड का 'Target Panel Visibility' फ़ाइल से ही लिया जाएगा (खाली हो तो P2)।")
+                            confirm_p15_master_overwrite = confirm_select(
+                                "मैं प्रमाणित करता हूँ कि पुराना मास्टर डेटा हटाकर इस फ़ाइल को नया Master Database बनाना चाहता हूँ।",
+                                key="p13_direct_p15_master_confirm_sel"
+                            )
+
                         with col_dir2:
                             st.write("")
                             st.write("")
-                            direct_approve_btn = st.button("🚀 सीधे अप्रूव करें (Direct Approve & Sync)", type="primary", use_container_width=True, key="p13_direct_approve_btn_v15")
+                            direct_approve_btn = st.button("🚀 सीधे अप्रूव करें (Direct Approve & Sync)", type="primary", use_container_width=True, key="p13_direct_approve_btn_v15", disabled=not confirm_p15_master_overwrite)
                         
                         with st.expander("⚠️ डेंजर ज़ोन: इस फ़ाइल को स्टेजिंग से हटाएं (बिना अप्रूव किए)", expanded=False):
                             confirm_delete_dir = confirm_select("हाँ, मैं इस फ़ाइल को पूरी तरह कतार से हटाना चाहता हूँ।", key="confirm_delete_dir_key_v15_sel")
@@ -6184,8 +6195,9 @@ else:
 
                         if direct_approve_btn:
                             try:
-                                file_subset_direct["Target Panel Visibility"] = parsed_direct_panel_id
-                                
+                                if not is_p15_master_target:
+                                    file_subset_direct["Target Panel Visibility"] = parsed_direct_panel_id
+
                                 # 1. नाम बदलने से पहले ही डुप्लिकेट कॉलम हटाएँ
                                 file_subset_direct = file_subset_direct.loc[:, ~file_subset_direct.columns.duplicated()].copy()
                                 
@@ -6212,18 +6224,28 @@ else:
                                     if col not in file_subset_direct.columns:
                                         file_subset_direct[col] = ""
                                         
-                                # 4. मास्टर डेटाबेस के डुप्लिकेट कॉलम्स भी हटाएँ ताकि जोड़ने में एरर न आए
-                                master_db_clean = master_db_lookup.loc[:, ~master_db_lookup.columns.duplicated()].copy()
-                                remaining_master_db_dir = master_db_clean[master_db_clean["Target Panel Visibility"] != parsed_direct_panel_id].copy()
-                                
-                                # 5. अंतिम सुरक्षित कॉनकेट (Concat)
-                                final_direct_master = pd.concat([remaining_master_db_dir, file_subset_direct[DEFAULT_COLUMNS]], ignore_index=True)
+                                if is_p15_master_target:
+                                    # 🆕 P15 : Master Database — फ़ाइल पूरा मास्टर डेटाबेस बनेगी; हर row का अपना Target Panel Visibility रहेगा, खाली हो तो P2
+                                    file_subset_direct = file_subset_direct.fillna("")
+                                    _tpv = file_subset_direct["Target Panel Visibility"].astype(str).str.strip()
+                                    file_subset_direct.loc[_tpv.isin(["", "nan", "None"]), "Target Panel Visibility"] = "P2"
+                                    final_direct_master = file_subset_direct[DEFAULT_COLUMNS].copy()
+                                else:
+                                    # 4. मास्टर डेटाबेस के डुप्लिकेट कॉलम्स भी हटाएँ ताकि जोड़ने में एरर न आए
+                                    master_db_clean = master_db_lookup.loc[:, ~master_db_lookup.columns.duplicated()].copy()
+                                    remaining_master_db_dir = master_db_clean[master_db_clean["Target Panel Visibility"] != parsed_direct_panel_id].copy()
+
+                                    # 5. अंतिम सुरक्षित कॉनकेट (Concat)
+                                    final_direct_master = pd.concat([remaining_master_db_dir, file_subset_direct[DEFAULT_COLUMNS]], ignore_index=True)
                                 save_live_data(final_direct_master)
                                 
                                 remaining_stage_db_dir = stage_db[stage_db["Uploaded File Name"] != direct_target_file_name]
                                 save_stage_data(remaining_stage_db_dir)
                                 
-                                st.success(f"🎉 शत-प्रतिशत सफलता! आपकी फ़ाइल बिना किसी बदलाव के सीधे स्वीकृत होकर {parsed_direct_panel_id} पैनल पर लाइव हो चुकी है!")
+                                if is_p15_master_target:
+                                    st.success(f"🎉 शत-प्रतिशत सफलता! फ़ाइल '{direct_target_file_name}' अब नया P15 Master Database बन चुकी है ({len(final_direct_master)} रिकॉर्ड्स)!")
+                                else:
+                                    st.success(f"🎉 शत-प्रतिशत सफलता! आपकी फ़ाइल बिना किसी बदलाव के सीधे स्वीकृत होकर {parsed_direct_panel_id} पैनल पर लाइव हो चुकी है!")
                                 st.balloons()
                                 st.rerun()
                             except Exception as dir_err:
