@@ -6102,7 +6102,8 @@ else:
                     "Panel 4: Roll No View": "P4", "Panel 5: Enrollment View": "P5",
                     "Panel 6: Scholarship View": "P6", "Panel 7: CCE panel View": "P7",
                     "Panel 8: Promotion panel View": "P8", "Panel 9: Result panel View": "P9",
-                    "Panel 10: Register panel View": "P10"
+                    "Panel 10: Register panel View": "P10",
+                    "Panel 15: Master Database View": "P15"
                 }
                 
                 selected_main_panel_lbl = st.selectbox(
@@ -6113,7 +6114,11 @@ else:
                 target_main_panel_id = panel_options_map[selected_main_panel_lbl]
                 
                 # Fetch approved records tied to the selected workspace platform visibility token
-                main_file_db = master_db_lookup[master_db_lookup["Target Panel Visibility"] == target_main_panel_id].copy()
+                if target_main_panel_id == "P15":
+                    # 🆕 P15 : Master Database = poora live master database (sabhi panels ke records)
+                    main_file_db = master_db_lookup.copy()
+                else:
+                    main_file_db = master_db_lookup[master_db_lookup["Target Panel Visibility"] == target_main_panel_id].copy()
                 
                 st.write(f"📊 **Main File (Approved DB):** `{selected_main_panel_lbl}` | वर्तमान रिकॉर्ड्स संख्या: `{len(main_file_db)}`")
                 if not main_file_db.empty:
@@ -6369,11 +6374,16 @@ else:
                                             "P7 : CCE panel",
                                             "P8 : Promotion panel",
                                             "P9 : Result panel",
-                                            "P10 : Register panel"
+                                            "P10 : Register panel",
+                                            "P15 : Master Database"
                                         ],
                                         key="p13_target_panel_routing_dropdown_v15"
                                     )
                                     parsed_panel_id = target_routing_panel.split(" : ")[0].strip()
+                                    # 🆕 P15 Master Database: Main ya Target P15 ho to har record apne panel (Target Panel Visibility) par hi rahega
+                                    is_p15_merge = (parsed_panel_id == "P15") or (target_main_panel_id == "P15")
+                                    if is_p15_merge:
+                                        st.caption("🗄️ P15 Master Database मोड: मर्ज हुए रिकॉर्ड्स अपने-अपने पैनल पर ही रहेंगे (खाली हो तो P2) और Master Database में अपडेट हो जाएंगे।")
                                     
                                 with col_app2:
                                     st.write("")
@@ -6385,7 +6395,13 @@ else:
                                         # 1. किसी भी तरह के डुप्लिकेट कॉलम को पहले ही साफ़ करें
                                         final_preview_df = final_preview_df.loc[:, ~final_preview_df.columns.duplicated()].copy()
                                         
-                                        final_preview_df["Target Panel Visibility"] = parsed_panel_id
+                                        if is_p15_merge:
+                                            if "Target Panel Visibility" not in final_preview_df.columns:
+                                                final_preview_df["Target Panel Visibility"] = ""
+                                            final_preview_df["Target Panel Visibility"] = final_preview_df["Target Panel Visibility"].fillna("").astype(str).str.strip()
+                                            final_preview_df.loc[final_preview_df["Target Panel Visibility"].isin(["", "nan", "None"]), "Target Panel Visibility"] = "P2"
+                                        else:
+                                            final_preview_df["Target Panel Visibility"] = parsed_panel_id
                                         
                                         # 2. पुराने कॉलम नामों को प्रमाणित स्कीमों में बदलें
                                         column_mapping_fixes = {
@@ -6417,7 +6433,7 @@ else:
                                             final_preview_df["Application Number"] = ""
 
                                         # 5. मास्टर डेटाबेस से पुराना विज़िबिलिटी डेटा साफ़ करें
-                                        remaining_master_db = master_db_lookup[master_db_lookup["Target Panel Visibility"] != parsed_panel_id].copy()
+                                        remaining_master_db = (master_db_lookup.iloc[0:0].copy() if target_main_panel_id == "P15" else master_db_lookup[master_db_lookup["Target Panel Visibility"] != target_main_panel_id].copy()) if is_p15_merge else master_db_lookup[master_db_lookup["Target Panel Visibility"] != parsed_panel_id].copy()
                                         remaining_master_db = remaining_master_db.loc[:, ~remaining_master_db.columns.duplicated()].copy()
                                         
                                         # 6. सभी आवश्यक DEFAULT_COLUMNS को सुरक्षित सेट करें
@@ -6433,7 +6449,7 @@ else:
                                         remaining_stage_db = stage_db[stage_db["Uploaded File Name"] != selected_anya_file]
                                         save_stage_data(remaining_stage_db)
                                         
-                                        st.success(f"🎉 शत-प्रतिशत सफलता! Anya फ़ाइल का डेटा मुख्य फ़ाइल में सही जगह अपडेट होकर और मैचिंग कॉलम के साथ {parsed_panel_id} पर लाइव हो चुका है!")
+                                        st.success(f"🎉 शत-प्रतिशत सफलता! Anya फ़ाइल का डेटा मुख्य फ़ाइल में सही जगह अपडेट होकर और मैचिंग कॉलम के साथ {'P15 Master Database' if is_p15_merge else parsed_panel_id} पर लाइव हो चुका है!")
                                         st.balloons()
                                         st.rerun()
                                         
@@ -6451,7 +6467,7 @@ else:
                                     if "Application Number" not in final_preview_df.columns and "Admission Application Number" in final_preview_df.columns:
                                         final_preview_df["Application Number"] = final_preview_df["Admission Application Number"]
 
-                                    remaining_master_db = master_db_lookup[master_db_lookup["Target Panel Visibility"] != parsed_panel_id].copy()
+                                    remaining_master_db = (master_db_lookup.iloc[0:0].copy() if target_main_panel_id == "P15" else master_db_lookup[master_db_lookup["Target Panel Visibility"] != target_main_panel_id].copy()) if is_p15_merge else master_db_lookup[master_db_lookup["Target Panel Visibility"] != parsed_panel_id].copy()
                                     
                                     for col in DEFAULT_COLUMNS:
                                         if col not in final_preview_df.columns:
