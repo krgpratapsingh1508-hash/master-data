@@ -3412,15 +3412,21 @@ else:
                 # 🔍 Real-time Search Filter Sub-system
                 col_s1, col_s2 = st.columns(2)
                 with col_s1:
-                    search_field = st.selectbox("खोजने का माध्यम चुनें (Search By):", ["Student Name", "Admission Application Number", "Father Name"], key="p3_search_field_secure")
+                    # 🆕 P3 Search By: Unique ID, Student Name, Father Name, Subject
+                    p3_search_map = {"Unique ID": "Unique ID", "Student Name": "Student Name",
+                                     "Father Name": "Father Name", "Subject": "Subject"}
+                    search_label = st.selectbox("खोजने का माध्यम चुनें (Search By):", list(p3_search_map.keys()), key="p3_search_field_secure_v2")
+                    search_field = p3_search_map[search_label]
                 with col_s2:
-                    search_query = st.text_input(f"यहाँ {search_field} दर्ज करें:", key="p3_search_query_secure").strip()
+                    search_query = st.text_input(f"यहाँ {search_label} दर्ज करें:", key="p3_search_query_secure").strip()
                 
                 # Match query terms directly across central repositories
                 unique_filter_df = p3_authorized_db.copy()
                 if search_query != "":
+                    if search_field not in unique_filter_df.columns:
+                        unique_filter_df[search_field] = ""
                     unique_filter_df = unique_filter_df[
-                        unique_filter_df[search_field].astype(str).str.contains(search_query, case=False, na=False)
+                        unique_filter_df[search_field].astype(str).str.contains(search_query, case=False, na=False, regex=False)
                     ]
                 
                 # Standardized 22 columns tracking layout structure for P3 Workspace
@@ -3470,15 +3476,21 @@ else:
                 # 🔍 Real-time Search Filter Sub-system
                 col_r1, col_r2 = st.columns(2)
                 with col_r1:
-                    roll_search_field = st.selectbox("खोजने का माध्यम चुनें (Filter By):", ["Student Name", "Unique ID", "Admission Application Number"], key="p4_search_field_secure")
+                    # 🆕 P4 Search By: Roll No., Student Name, Father Name, Subject
+                    p4_search_map = {"Roll No.": "Roll No.", "Student Name": "Student Name",
+                                     "Father Name": "Father Name", "Subject": "Subject"}
+                    roll_search_label = st.selectbox("खोजने का माध्यम चुनें (Search By):", list(p4_search_map.keys()), key="p4_search_field_secure_v2")
+                    roll_search_field = p4_search_map[roll_search_label]
                 with col_r2:
-                    roll_search_query = st.text_input(f"यहाँ {roll_search_field} प्रविष्टि खोजें:", key="p4_search_query_secure").strip()
+                    roll_search_query = st.text_input(f"यहाँ {roll_search_label} प्रविष्टि खोजें:", key="p4_search_query_secure").strip()
                 
                 # Filter records based on active user query input
                 roll_filter_df = p4_authorized_db.copy()
                 if roll_search_query != "":
+                    if roll_search_field not in roll_filter_df.columns:
+                        roll_filter_df[roll_search_field] = ""
                     roll_filter_df = roll_filter_df[
-                        roll_filter_df[roll_search_field].astype(str).str.contains(roll_search_query, case=False, na=False)
+                        roll_filter_df[roll_search_field].astype(str).str.contains(roll_search_query, case=False, na=False, regex=False)
                     ]
                 
                 # Standardized 22 columns layout mapping configuration for P4 Workspace
@@ -3552,6 +3564,23 @@ else:
                 filtered_enrollment = p5_authorized_db.copy()
                 if selected_subject != "All": 
                     filtered_enrollment = filtered_enrollment[filtered_enrollment[branch_key].str.strip() == selected_subject]
+
+                # 🆕 P5 Search By: Enrollment Application No., Enrollment Id, Student Name, Father Name, Subject
+                col_e1, col_e2 = st.columns(2)
+                with col_e1:
+                    p5_search_map = {"Enrollment Application No.": "Application Enrollment No.",
+                                     "Enrollment Id": "Enrollment No.", "Student Name": "Student Name",
+                                     "Father Name": "Father Name", "Subject": "Subject"}
+                    p5_search_label = st.selectbox("खोजने का माध्यम चुनें (Search By):", list(p5_search_map.keys()), key="p5_search_field_secure")
+                    p5_search_field = p5_search_map[p5_search_label]
+                with col_e2:
+                    p5_search_query = st.text_input(f"यहाँ {p5_search_label} दर्ज करें:", key="p5_search_query_secure").strip()
+                if p5_search_query != "":
+                    if p5_search_field not in filtered_enrollment.columns:
+                        filtered_enrollment[p5_search_field] = ""
+                    filtered_enrollment = filtered_enrollment[
+                        filtered_enrollment[p5_search_field].astype(str).str.contains(p5_search_query, case=False, na=False, regex=False)
+                    ]
                 
                 # Standardized 22 columns layout matrix for P5 workspace configuration
                 enrollment_fixed_cols = [
