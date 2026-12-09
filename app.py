@@ -7615,15 +7615,29 @@ else:
                                     except Exception as _p15_xl_err:
                                         st.error(f"Excel बनाने में समस्या: {_p15_xl_err} (requirements.txt में `openpyxl` जोड़ें)")
                             with _dl_c2:
-                                try:
-                                    st.download_button(
-                                        label=f"🗂️ ZIP — सभी Excel ({len(_p15_zip_lists)} फ़ाइलें)",
-                                        data=_p15_zip_cached(_p15_zip_lists, _p15_stamp),
-                                        file_name=f"p15_all_lists_{_p15_stamp}.zip",
-                                        mime="application/zip",
-                                        use_container_width=True,
-                                        key="p15_all_lists_download_zip_btn"
-                                    )
-                                except Exception as _p15_zip_err:
-                                    st.error(f"ZIP बनाने में समस्या: {_p15_zip_err}")
+                                # 🆕 ZIP (5 बड़ी Excel फ़ाइलें) बनने में समय लगता है — पहले हर बार अपने-आप बनती थी,
+                                #    इसलिए बटन देर से/कभी-कभी दिखता ही नहीं था। अब पहले "ZIP तैयार करें" दबाएँ, फिर डाउनलोड करें।
+                                _zip_day = pd.Timestamp.now().strftime("%Y%m%d")   # cache पूरे दिन मान्य रहे (हर मिनट नई ZIP न बने)
+                                if not st.session_state.get("p15_zip_requested", False):
+                                    if st.button(f"🗂️ ZIP तैयार करें — सभी Excel ({len(_p15_zip_lists)} फ़ाइलें)",
+                                                 use_container_width=True, key="p15_prepare_zip_btn"):
+                                        st.session_state["p15_zip_requested"] = True
+                                        st.rerun()
+                                else:
+                                    try:
+                                        with st.spinner("🗂️ ZIP बन रही है... कृपया प्रतीक्षा करें"):
+                                            _zip_bytes = _p15_zip_cached(_p15_zip_lists, _zip_day)
+                                        st.download_button(
+                                            label=f"🗂️ ZIP डाउनलोड करें — सभी Excel ({len(_p15_zip_lists)} फ़ाइलें)",
+                                            data=_zip_bytes,
+                                            file_name=f"p15_all_lists_{_p15_stamp}.zip",
+                                            mime="application/zip",
+                                            use_container_width=True,
+                                            key="p15_all_lists_download_zip_btn",
+                                            type="primary",
+                                            on_click=lambda: st.session_state.update({"p15_zip_requested": False})
+                                        )
+                                    except Exception as _p15_zip_err:
+                                        st.session_state["p15_zip_requested"] = False
+                                        st.error(f"ZIP बनाने में समस्या: {_p15_zip_err} (requirements.txt में `openpyxl` जोड़ें)")
                             st.caption("🗂️ ZIP में: " + ", ".join(f"`{k}` ({len(v)} रिकॉर्ड्स)" for k, v in _p15_zip_lists.items()))
