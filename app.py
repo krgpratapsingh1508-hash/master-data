@@ -152,20 +152,50 @@ def convert_excel_to_csv_bytes(uploaded_file):
 
 
 def dataframe_to_excel_bytes(df_out, sheet_name="Sheet1"):
-    """DataFrame ko formatted .xlsx (bold header, auto column width, freeze row) bytes me badalta hai."""
+    """DataFrame ko formatted .xlsx (bold header, auto column width, freeze row) bytes me badalta hai.
+    ⚡ Tez: agar `xlsxwriter` install hai to usse banata hai (openpyxl se kai guna tez);
+    na ho to purane openpyxl tarike se (look dono me same)."""
+    sheet = str(sheet_name)[:31] or "Sheet1"
+    df_x = df_out.copy()
+    df_x.columns = [str(c) for c in df_x.columns]
+    df_x = df_x.fillna("").astype(str)
+    widths = []
+    for idx, col_name in enumerate(df_x.columns):
+        _sample = df_x.iloc[:500, idx]
+        longest = max([len(col_name)] + ([int(_sample.str.len().max())] if len(_sample) else []))
+        widths.append(min(max(longest + 2, 8), 45))
+    buf = io.BytesIO()
+    try:
+        import xlsxwriter
+        # ⚡ pandas ke bina seedha row-by-row likhna (constant_memory) — sabse tez tarika
+        wb = xlsxwriter.Workbook(buf, {"in_memory": True, "constant_memory": True,
+                                       "strings_to_numbers": False, "strings_to_formulas": False,
+                                       "strings_to_urls": False})
+        ws = wb.add_worksheet(sheet)
+        head_fmt = wb.add_format({"bold": True, "bg_color": "#F2F2F2", "align": "center",
+                                  "valign": "vcenter", "text_wrap": True, "border": 1})
+        for idx, w in enumerate(widths):
+            ws.set_column(idx, idx, w)
+        ws.freeze_panes(1, 0)
+        ws.write_row(0, 0, list(df_x.columns), head_fmt)
+        for r, row in enumerate(df_x.itertuples(index=False, name=None), start=1):
+            ws.write_row(r, 0, row)
+        wb.close()
+        return buf.getvalue()
+    except ImportError:
+        pass
     from openpyxl.styles import Font, PatternFill, Alignment
     from openpyxl.utils import get_column_letter
     buf = io.BytesIO()
     with pd.ExcelWriter(buf, engine="openpyxl") as writer:
-        df_out.to_excel(writer, index=False, sheet_name=sheet_name[:31])
-        ws = writer.sheets[sheet_name[:31]]
-        for idx, col_name in enumerate(df_out.columns, start=1):
+        df_x.to_excel(writer, index=False, sheet_name=sheet)
+        ws = writer.sheets[sheet]
+        for idx in range(1, len(df_x.columns) + 1):
             head_cell = ws.cell(row=1, column=idx)
             head_cell.font = Font(bold=True)
             head_cell.fill = PatternFill("solid", fgColor="F2F2F2")
             head_cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-            longest = max([len(str(col_name))] + [len(str(v)) for v in df_out.iloc[:, idx - 1].head(500)])
-            ws.column_dimensions[get_column_letter(idx)].width = min(max(longest + 2, 8), 45)
+            ws.column_dimensions[get_column_letter(idx)].width = widths[idx - 1]
         ws.freeze_panes = "A2"
     return buf.getvalue()
 
@@ -203,7 +233,7 @@ def make_zip_multi(named_frames, stamp):
     """{list ka naam: DataFrame} -> ek hi normal (bina password) .zip, jisme har list ki alag .xlsx file hoti hai."""
     import zipfile
     zip_buf = io.BytesIO()
-    with zipfile.ZipFile(zip_buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    with zipfile.ZipFile(zip_buf, "w", compression=zipfile.ZIP_STORED) as zf:   # ⚡ .xlsx pehle se compressed hai, dobara compress karna sirf time leta hai
         for list_name, df_item in named_frames.items():
             safe = re.sub(r"[^0-9A-Za-z_\-]+", "_", str(list_name)).strip("_") or "list"
             zf.writestr(f"{safe}_{stamp}.xlsx", dataframe_to_excel_bytes(df_item, str(list_name)[:31]))
