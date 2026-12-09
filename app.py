@@ -2597,7 +2597,7 @@ else:
                     p21_db = p2_authorized_db.copy()      # index = live_db ka asli index (isi se save hoga)
                     if _P21_COL not in p21_db.columns:
                         p21_db[_P21_COL] = ""
-                    for _c in ["Admission Year", "Subject", "Student Name", "Father Name", "Admission Application Number", _P21_COL]:
+                    for _c in ["Admission Year", "Subject", "Current Year", "Student Name", "Father Name", "Admission Application Number", _P21_COL]:
                         if _c not in p21_db.columns:
                             p21_db[_c] = ""
                         p21_db[_c] = p21_db[_c].fillna("").astype(str).str.strip()
@@ -2649,9 +2649,9 @@ else:
 
                     # ---- 🔎 P15 jaisa inline column-search: header ke theek neeche har column ka search box
                     #      (widget values session_state me pehle se hoti hain, isliye filter list/count/pagination se PEHLE lag jata hai)
-                    _cf_defs = [("p21_cf_name", "Student Name"), ("p21_cf_father", "Father Name"),
+                    _cf_defs = [("p21_cf_year", "Admission Year"), ("p21_cf_name", "Student Name"), ("p21_cf_father", "Father Name"),
                                 ("p21_cf_app", "Admission Application Number"), ("p21_cf_subj", "Subject"),
-                                ("p21_cf_status", _P21_COL)]
+                                ("p21_cf_curyr", "Current Year"), ("p21_cf_status", _P21_COL)]
 
                     def _p21_clear_cf():
                         for _k, _ in _cf_defs:
@@ -2732,7 +2732,7 @@ else:
                         p21_page_df = p21_view.iloc[_start:_start + p21_page_size]
 
                     # ---- header row
-                    _W = [0.7, 0.7, 0.6, 2.3, 2.1, 1.9, 2.3, 1.8]
+                    _W = [0.7, 0.7, 0.6, 1.3, 2.3, 2.1, 1.9, 2.3, 1.3, 1.8]
                     st.markdown(
                         "<style>"
                         "[class*='st-key-p21_btn_'] button{min-height:1.9rem !important;height:1.9rem !important;"
@@ -2745,13 +2745,13 @@ else:
                         unsafe_allow_html=True)
                     st.caption("✅ = Submit   |   ❎ = Not Submit Document")
                     _h = st.columns(_W)
-                    for _hc, _lbl in zip(_h, ["✅", "❎", "S. No.", "Student Name", "Father Name",
-                                              "Application No.", "Subject", _P21_COL]):
+                    for _hc, _lbl in zip(_h, ["✅", "❎", "S. No.", "Admission Year", "Student Name", "Father Name",
+                                              "Application No.", "Subject", "Current Year", _P21_COL]):
                         _hc.markdown(f"**{_lbl}**")
 
                     # ---- search-box row (header aur pehli data-row ke beech) — hamesha dikhti hai, taaki khaali result me bhi saaf kar sakein
                     _fr = st.columns(_W)
-                    for _ci, (_k, _col) in zip([3, 4, 5, 6, 7], _cf_defs):
+                    for _ci, (_k, _col) in zip([3, 4, 5, 6, 7, 8, 9], _cf_defs):
                         _fr[_ci].text_input(_col, key=_k, placeholder="🔎 खोजें...", label_visibility="collapsed")
                     st.markdown("---")
 
@@ -2770,11 +2770,13 @@ else:
                                          type="secondary",
                                          on_click=_p21_set_status, args=(_ridx, "Not Submit Document"))
                             _c[2].write(_n)
-                            _c[3].write(_r["Student Name"])
-                            _c[4].write(_r["Father Name"])
-                            _c[5].write(_r["Admission Application Number"])
-                            _c[6].write(_r["Subject"])
-                            _c[7].write(_pretty[_cur])
+                            _c[3].write(_r["Admission Year"])
+                            _c[4].write(_r["Student Name"])
+                            _c[5].write(_r["Father Name"])
+                            _c[6].write(_r["Admission Application Number"])
+                            _c[7].write(_r["Subject"])
+                            _c[8].write(_r["Current Year"])
+                            _c[9].write(_pretty[_cur])
 
                 # ==============================================================
                 # 🎓 2.2 — P2 me jo kuch pehle se tha, wo sab bilkul waisa hi (sirf ek level andar)
@@ -3003,8 +3005,8 @@ else:
                     # "Enrollment No" vs "Enrollment No.") — इसी वजह से DOB, Email और Enrollment No
                     # हमेशा खाली दिखते थे। अब नाम बिल्कुल सही स्कीमा फॉर्मेट में फिक्स किए गए हैं।
                     all_possible_p2_cols = [
-                        "Application Number", "Student Abc Id", "Unique ID", "Roll No.", "Student Name", "Father Name", "Mother Name",
-                        "Date of Birth", "Category", "Admission Category", "Subject", "Degree", "Branch",
+                        "Admission Year", "Application Number", "Student Abc Id", "Unique ID", "Roll No.", "Student Name", "Father Name", "Mother Name",
+                        "Date of Birth", "Category", "Admission Category", "Subject", "Current Year", "Degree", "Branch",
                         "Minor Subjects", "Vocational Subjects", "MDC Subjects", "PW/Ap/CE Subjects",
                         "Mobile Number", "Email ID", "Address", "Enrollment No.", "Admssion & Enrollment Fees",
                         "Scholarship Name", "Payment Date", "Document Submit Status", "Remark"
@@ -3026,6 +3028,18 @@ else:
                                     _cur_sel.append(_nc)
                             st.session_state[_ms_key] = _cur_sel
                         st.session_state["_p2_uid_roll_cols_added"] = True
+                    # 🆕 "Admission Year" ab S. No. ke turant baad — purane session ki saved list me ek baar sabse aage jod do
+                    if not st.session_state.get("_p2_adm_year_col_added"):
+                        if _ms_key in st.session_state and "Admission Year" not in st.session_state[_ms_key]:
+                            st.session_state[_ms_key] = ["Admission Year"] + list(st.session_state[_ms_key])
+                        st.session_state["_p2_adm_year_col_added"] = True
+                    # 🆕 "Current Year" ab Subject ke turant baad — purane session ki saved list me ek baar jod do
+                    if not st.session_state.get("_p2_cur_year_col_added"):
+                        if _ms_key in st.session_state and "Current Year" not in st.session_state[_ms_key]:
+                            _cur_sel = list(st.session_state[_ms_key])
+                            _pos = _cur_sel.index("Subject") + 1 if "Subject" in _cur_sel else len(_cur_sel)
+                            st.session_state[_ms_key] = _cur_sel[:_pos] + ["Current Year"] + _cur_sel[_pos:]
+                        st.session_state["_p2_cur_year_col_added"] = True
 
                     if st.session_state.p2_show_columns_section:
                         # ड्रॉपडाउन लिस्ट जो स्क्रीन और प्रिंट दोनों को कंट्रोल करेगी
@@ -3399,7 +3413,7 @@ else:
             p3_authorized_db = live_db.copy()   # 🗄️ data seedha master database file se
             
             if p3_authorized_db.empty: 
-                render_empty_panel_columns(["Unique ID", "Student Name", "Father Name", "Mother Name", "Date of Birth", "Category", "Subject", "Mobile Number", "Remark"], _EMPTY_MASTER_MSG)
+                render_empty_panel_columns(["Admission Year", "Unique ID", "Student Name", "Father Name", "Mother Name", "Date of Birth", "Category", "Subject", "Current Year", "Mobile Number", "Remark"], _EMPTY_MASTER_MSG)
             else:
                 # 🟢 सही किया गया कोड (यह बिना किसी एरर के हिंदी और इमोजी को रेंडर करेगा)
                 st.markdown(
@@ -3443,8 +3457,8 @@ else:
                         unique_filter_df[col] = ""
                 
                 # 🆕 P3 list ke columns (S. No. apne aap) + Remark
-                p3_display_cols = ["Unique ID", "Student Name", "Father Name", "Mother Name",
-                                   "Date of Birth", "Category", "Subject", "Mobile Number"]
+                p3_display_cols = ["Admission Year", "Unique ID", "Student Name", "Father Name", "Mother Name",
+                                   "Date of Birth", "Category", "Subject", "Current Year", "Mobile Number"]
                 if role == "full_admin":
                     st.info("🔓 **एडमिन कंट्रोल मोड:** आप Unique ID और Remark एडिट और सिंक कर सकते हैं।")
                 else:
@@ -3463,7 +3477,7 @@ else:
             p4_authorized_db = live_db.copy()   # 🗄️ data seedha master database file se
             
             if p4_authorized_db.empty: 
-                render_empty_panel_columns(["Roll No.", "Student Name", "Father Name", "Mother Name", "Date of Birth", "Category", "Subject", "Mobile Number", "Remark"], _EMPTY_MASTER_MSG)
+                render_empty_panel_columns(["Admission Year", "Roll No.", "Student Name", "Father Name", "Mother Name", "Date of Birth", "Category", "Subject", "Current Year", "Mobile Number", "Remark"], _EMPTY_MASTER_MSG)
             else:
                 # 🟢 सही किया गया कोड (यह सुरक्षित सिंगल-लाइन स्ट्रिंग फॉर्मेट में है)
                 st.markdown(
@@ -3516,8 +3530,8 @@ else:
                         roll_filter_df[col] = ""
                 
                 # 🆕 P4 list ke columns (S. No. apne aap) + Remark
-                p4_display_cols = ["Roll No.", "Student Name", "Father Name", "Mother Name",
-                                   "Date of Birth", "Category", "Subject", "Mobile Number"]
+                p4_display_cols = ["Admission Year", "Roll No.", "Student Name", "Father Name", "Mother Name",
+                                   "Date of Birth", "Category", "Subject", "Current Year", "Mobile Number"]
                 if role == "full_admin":
                     st.info("🔓 **एडमिन कंट्रोल मोड:** आप Roll No. और Remark एडिट और सिंक कर सकते हैं।")
                 else:
@@ -3536,7 +3550,7 @@ else:
             p5_authorized_db = live_db.copy()   # 🗄️ data seedha master database file se
             
             if p5_authorized_db.empty: 
-                render_empty_panel_columns(["Enrollment Application No.", "Enrollment Id", "Student Name", "Father Name", "Mother Name", "Date of Birth", "Category", "Subject", "Mobile Number", "Remark"], _EMPTY_MASTER_MSG)
+                render_empty_panel_columns(["Admission Year", "Enrollment Application No.", "Enrollment Id", "Student Name", "Father Name", "Mother Name", "Date of Birth", "Category", "Subject", "Current Year", "Mobile Number", "Remark"], _EMPTY_MASTER_MSG)
             else:
                 # 🟢 सही किया गया कोड
                 st.markdown(
@@ -3596,8 +3610,8 @@ else:
                         filtered_enrollment[col] = ""
                         
                 # 🆕 P5 list ke columns (S. No. apne aap) + Remark
-                p5_display_cols = ["Application Enrollment No.", "Enrollment No.", "Student Name", "Father Name",
-                                   "Mother Name", "Date of Birth", "Category", "Subject", "Mobile Number"]
+                p5_display_cols = ["Admission Year", "Application Enrollment No.", "Enrollment No.", "Student Name", "Father Name",
+                                   "Mother Name", "Date of Birth", "Category", "Subject", "Current Year", "Mobile Number"]
                 p5_label_map = {"Application Enrollment No.": "Enrollment Application No.",
                                 "Enrollment No.": "Enrollment Id"}
                 if role == "full_admin":
